@@ -5,7 +5,7 @@
     { "Key": "!s", "ID": "ahk_exe Everything.exe", "Path": "C:\\Users\\24051\\Desktop\\Tool\\Everything.lnk" },
     { "Key": "!g", "ID": "ahk_exe chrome.exe", "Path": "C:\\Users\\24051\\Desktop\\Search\\Chrome.lnk" },
     { "Key": "!q", "ID": "ahk_exe QQ.exe", "Path": "C:\\Users\\24051\\Desktop\\Social\\QQ.lnk" },
-    { "Key": "!w", "ID": "ahk_exe WeChat.exe", "Path": "C:\\Users\\24051\\Desktop\\Social\\Weixin.lnk" }
+    { "Key": "!w", "ID": "ahk_exe Weixin.exe", "Path": "C:\\Users\\24051\\Desktop\\Social\\Weixin.lnk" }
   ],
   "Templates": [
     { "Key": "^!m", "Ext": ".md", "Tpl": "# {{Name}}\n\nCreated: {{Time}}\n\n" },

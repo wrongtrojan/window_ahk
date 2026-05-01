@@ -106,17 +106,17 @@ InitWindowExtensions()
 !a:: ToggleAlwaysOnTop("A")
 !Left:: CycleSnap("Left")
 !Right:: CycleSnap("Right")
-CapsLock::return ; Disable default CapsLock toggle behavior
-+CapsLock::SetCapsLockState !GetKeyState("CapsLock", "T")
-CapsLock & h::Send "{Left}"
-CapsLock & j::Send "{Down}"
-CapsLock & k::Send "{Up}"
-CapsLock & l::Send "{Right}"
-CapsLock & u::Send "{Backspace}"
-; CapsLock & i::Send "{Enter}"
-CapsLock & o::Send "{End}"
-CapsLock & p::Send "{Home}"
+*CapsLock::return ; Disable default CapsLock toggle behavior
+; +CapsLock::SetCapsLockState !GetKeyState("CapsLock", "T")
 #HotIf GetKeyState("CapsLock", "P")
+h::SendInput "{Left}"
+j::SendInput "{Down}"
+k::SendInput "{Up}"
+l::SendInput "{Right}"
+u::SendInput "{Backspace}"
+; i::SendInput "{Enter}"
+o::SendInput "{End}"
+p::SendInput "{Home}"
 a::return
 b::return
 c::return
