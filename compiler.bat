@@ -7,14 +7,17 @@ REM =================================================================
 SETLOCAL EnableExtensions
 
 REM --- Path Configuration ---
-SET SOURCE_FILE=C:\Users\24051\Desktop\Tool\window_ahk\window.ahk
-SET OUTPUT_DIR=C:\Users\24051\Desktop\Tool\window_ahk\dist
+SET SCRIPT_DIR=%~dp0
+SET SOURCE_FILE=%SCRIPT_DIR%window.ahk
+SET OUTPUT_DIR=%SCRIPT_DIR%dist
 SET APP_NAME=WindowManager
 
-REM --- Auto-detect AHK v2 Compiler Path ---
-IF EXIST "D:\Scoop\apps\AutoHotkey\current\v2\Compiler\Ahk2Exe.exe" (
-    SET COMPILER_EXE=D:\Scoop\apps\AutoHotkey\current\v2\Compiler\Ahk2Exe.exe
-    SET BASE_BIN=D:\Scoop\apps\AutoHotkey\current\v2\AutoHotkey64.exe
+REM --- Compiler Path Priority ---
+REM 1) Project-local tools (portable)
+REM 2) Default LocalAppData installation
+IF EXIST "%SCRIPT_DIR%tools\Ahk2Exe.exe" (
+    SET COMPILER_EXE=%SCRIPT_DIR%tools\Ahk2Exe.exe
+    SET BASE_BIN=%SCRIPT_DIR%tools\AutoHotkey64.exe
 ) ELSE (
     SET COMPILER_EXE=%LocalAppData%\Programs\AutoHotkey\v2\Compiler\Ahk2Exe.exe
     SET BASE_BIN=%LocalAppData%\Programs\AutoHotkey\v2\AutoHotkey64.exe
@@ -23,6 +26,14 @@ IF EXIST "D:\Scoop\apps\AutoHotkey\current\v2\Compiler\Ahk2Exe.exe" (
 REM --- Check: Compiler exists ---
 if not exist "%COMPILER_EXE%" (
     echo [ERROR] Ahk2Exe.exe not found!
+    pause
+    exit /b 1
+)
+
+REM --- Check: Base executable exists ---
+if not exist "%BASE_BIN%" (
+    echo [ERROR] AutoHotkey64.exe ^(base^) not found!
+    echo [ERROR] Expected: %BASE_BIN%
     pause
     exit /b 1
 )
