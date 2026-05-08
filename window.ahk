@@ -98,6 +98,8 @@ InitWindowExtensions() {
 ; Execute Startup Initialization
 InitWindowExtensions()
 
+global capsLayer := false
+
 ; --- Global Interaction Layer ---
 #HotIf ; Reset conditions
 !x:: (active := WinExist("A")) ? WinClose(active) : 0
@@ -106,9 +108,20 @@ InitWindowExtensions()
 !a:: ToggleAlwaysOnTop("A")
 !Left:: CycleSnap("Left")
 !Right:: CycleSnap("Right")
-*CapsLock::return ; Disable default CapsLock toggle behavior
-; +CapsLock::SetCapsLockState !GetKeyState("CapsLock", "T")
-#HotIf GetKeyState("CapsLock", "P")
+!vkC0:: {
+    SoundBeep(880, 90)
+    Reload()
+}
+*CapsLock:: {
+    global capsLayer
+    capsLayer := true
+}
+*CapsLock up:: {
+    global capsLayer
+    capsLayer := false
+}
++CapsLock::SetCapsLockState !GetKeyState("CapsLock", "T")
+#HotIf capsLayer
 h::SendInput "{Left}"
 j::SendInput "{Down}"
 k::SendInput "{Up}"
