@@ -14,6 +14,19 @@
     { "Key": "^!h", "Ext": ".h", "Tpl": "#ifndef HEADER_H\n#define HEADER_H\n\n#endif" },
     { "Key": "^!k", "Ext": ".ahk", "Tpl": "; AutoHotkey v2 Script\n\n!j::MsgBox(\"Hello\")" }
   ],
+  "Workspaces": [
+    {
+      "Key": "^!1",
+      "Name": "Research",
+      "Windows": [
+        { "ID": "ahk_exe Cursor.exe", "Path": "", "Monitor": "primary", "State": "max" },
+        { "ID": "ahk_exe zotero.exe", "Path": "D:\\Tool\\Zotero\\zotero.exe", "Monitor": "right", "Rect": [0, 0, 0.5, 1] },
+        { "ID": "- Article - Obsidian ahk_exe Obsidian.exe", "Path": "obsidian://open?vault=Article", "Monitor": "right", "Rect": [0.5, 0, 0.5, 1] }
+      ],
+      "Focus": 1,
+      "Timeout": 15000
+    }
+  ],
   "Settings": {
     "SwitchThreshold": 800,
     "SnapRatios": [0.618, 0.5, 0.382],

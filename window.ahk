@@ -6,6 +6,7 @@
 
 #Include lib\JSON.ahk
 #Include lib\Monitor.ahk
+#Include lib\Workspace.ahk
 
 EnablePerMonitorDpi()
 ; Do not toggle CapsLock around Send — that is what pops the OS caps indicator.
@@ -26,7 +27,8 @@ global GlobalConfig := {
         SwitchThreshold: 800,
         SnapRatios: [0.618, 0.50, 0.382],
         CenterRatio: 0.7
-    }
+    },
+    Workspaces: []
 }
 
 /**
@@ -48,34 +50,18 @@ LoadExternalConfig() {
             ; Parse JSON into a Map (default behavior of thqby's library)
             externalData := JSON.parse(fileContent)
             
-            ; 1. Merge Settings
+            ; JSON.parse returns nested Maps. Workspaces contain arrays of maps,
+            ; so convert the whole tree before property access.
             if externalData.Has("Settings") {
                 for k, v in externalData["Settings"]
-                    GlobalConfig.Settings.%k% := v
+                    GlobalConfig.Settings.%k% := MapToObj(v)
             }
-
-            ; 2. Merge Apps (Convert Map to Object here!)
-            if externalData.Has("Apps") {
-                GlobalConfig.Apps := [] 
-                for appMap in externalData["Apps"] {
-                    ; Create a standard Object from the Map
-                    obj := {}
-                    for k, v in appMap
-                        obj.%k% := v
-                    GlobalConfig.Apps.Push(obj)
-                }
-            }
-
-            ; 3. Merge Templates
-            if externalData.Has("Templates") {
-                GlobalConfig.Templates := []
-                for tplMap in externalData["Templates"] {
-                    obj := {}
-                    for k, v in tplMap
-                        obj.%k% := v
-                    GlobalConfig.Templates.Push(obj)
-                }
-            }
+            if externalData.Has("Apps")
+                GlobalConfig.Apps := MapToObj(externalData["Apps"])
+            if externalData.Has("Templates")
+                GlobalConfig.Templates := MapToObj(externalData["Templates"])
+            if externalData.Has("Workspaces")
+                GlobalConfig.Workspaces := MapToObj(externalData["Workspaces"])
         } catch Any as e {
             MsgBox("Config Load Error: " . e.Message, "Error", 16)
         }
@@ -98,6 +84,28 @@ InitWindowExtensions() {
     for tpl in GlobalConfig.Templates {
         ( (t) => Hotkey(t.Key, (k) => NewFileFromExplorer(t.Ext, t.Tpl)) )(tpl)
     }
+
+    ; Bind Workspace Hotkeys
+    for ws in GlobalConfig.Workspaces {
+        if ws.HasProp("Key") && ws.HasProp("Windows")
+            ( (w) => Hotkey(w.Key, (k) => ToggleWorkspace(w)) )(ws)
+    }
+}
+
+MapToObj(value) {
+    if (value is Map) {
+        obj := {}
+        for k, v in value
+            obj.%k% := MapToObj(v)
+        return obj
+    }
+    if (value is Array) {
+        arr := []
+        for item in value
+            arr.Push(MapToObj(item))
+        return arr
+    }
+    return value
 }
 
 ; Execute Startup Initialization
@@ -117,6 +125,8 @@ global capsLayer := false
     SoundBeep(880, 90)
     Reload()
 }
+^+!w::CaptureActiveWindowLayout()
+^!x::CloseLastWorkspace()
 *CapsLock:: {
     global capsLayer
     capsLayer := true
