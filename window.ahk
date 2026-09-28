@@ -5,6 +5,11 @@
 ; =================================================================
 
 #Include lib\JSON.ahk
+#Include lib\Monitor.ahk
+
+EnablePerMonitorDpi()
+; Do not toggle CapsLock around Send — that is what pops the OS caps indicator.
+SetStoreCapsLockMode(false)
 
 ; --- Default Configuration (Fallback if JSON is missing) ---
 global GlobalConfig := {
@@ -122,14 +127,14 @@ global capsLayer := false
 }
 +CapsLock::SetCapsLockState !GetKeyState("CapsLock", "T")
 #HotIf capsLayer
-h::SendInput "{Left}"
-j::SendInput "{Down}"
-k::SendInput "{Up}"
-l::SendInput "{Right}"
-u::SendInput "{Backspace}"
-; i::SendInput "{Enter}"
-o::SendInput "{End}"
-p::SendInput "{Home}"
+h::SendInput "{Blind}{Left}"
+j::SendInput "{Blind}{Down}"
+k::SendInput "{Blind}{Up}"
+l::SendInput "{Blind}{Right}"
+u::SendInput "{Blind}{Backspace}"
+; i::SendInput "{Blind}{Enter}"
+o::SendInput "{Blind}{End}"
+p::SendInput "{Blind}{Home}"
 a::return
 b::return
 c::return
@@ -262,30 +267,32 @@ CycleSnap(Side) {
 
     POS_MAP[Side] := Mod(POS_MAP[Side], GlobalConfig.Settings.SnapRatios.Length) + 1
     ratio := GlobalConfig.Settings.SnapRatios[POS_MAP[Side]]
-    
-    MonitorGetWorkArea(GetMonitorIndexFromWindow(hwnd), &L, &T, &R, &B)
-    
-    targetW := (R - L) * ratio
-    targetH := B - T
-    targetX := (Side == "Left") ? L : R - targetW
-    
-    MoveWindowIgnoreBorders(hwnd, targetX, T, targetW, targetH)
+
+    area := GetWorkAreaForWindow(hwnd)
+    if !IsObject(area)
+        return
+
+    targetW := (area.R - area.L) * ratio
+    targetH := area.B - area.T
+    targetX := (Side == "Left") ? area.L : area.R - targetW
+
+    MoveWindowIgnoreBorders(hwnd, targetX, area.T, targetW, targetH)
 }
 
 CenterWindow(winTitle) {
     if !(hwnd := WinExist(winTitle))
         return
-    if (WinGetMinMax(hwnd) != 0)
-        WinRestore(hwnd)
-    
-    MonitorGetWorkArea(GetMonitorIndexFromWindow(hwnd), &L, &T, &R, &B)
+
+    area := GetWorkAreaForWindow(hwnd)
+    if !IsObject(area)
+        return
     ratio := GlobalConfig.Settings.CenterRatio
-    
-    targetW := (R - L) * ratio
-    targetH := (B - T) * ratio
-    targetX := L + (R - L - targetW) / 2
-    targetY := T + (B - T - targetH) / 2
-    
+
+    targetW := (area.R - area.L) * ratio
+    targetH := (area.B - area.T) * ratio
+    targetX := area.L + (area.R - area.L - targetW) / 2
+    targetY := area.T + (area.B - area.T - targetH) / 2
+
     MoveWindowIgnoreBorders(hwnd, targetX, targetY, targetW, targetH)
 }
 
@@ -348,23 +355,6 @@ ToggleAlwaysOnTop(winTitle) {
 
 ; --- System Call Layer ---
 
-MoveWindowIgnoreBorders(hwnd, x, y, w, h) {
-    if !IsNumber(hwnd)
-        hwnd := WinExist(hwnd)
-    if !hwnd
-        return
-    Rect := Buffer(16)
-    DllCall("dwmapi\DwmGetWindowAttribute", "ptr", hwnd, "uint", 9, "ptr", Rect, "uint", 16)
-    
-    WinGetPos(,, &rW, &rH, hwnd)
-    vW := NumGet(Rect, 8, "int") - NumGet(Rect, 0, "int")
-    vH := NumGet(Rect, 12, "int") - NumGet(Rect, 4, "int")
-    
-    offsetX := (rW - vW) / 2
-    borderBottom := (rH - vH) 
-    WinMove(Floor(x - offsetX), Floor(y), Floor(w + (rW - vW)), Floor(h + borderBottom), hwnd)
-}
-
 GetSwitchableWindows() {
     allWindows := WinGetList()
     validWindows := []
@@ -386,17 +376,6 @@ RunNewInstance(Path) {
     } catch Any as e {
         NotifyError("Launch Failed: " e.Message)
     }
-}
-
-GetMonitorIndexFromWindow(hwnd) {
-    WinGetPos(&x, &y, &w, &h, hwnd)
-    midX := x + w/2, midY := y + h/2
-    loop MonitorGetCount() {
-        MonitorGetWorkArea(A_Index, &mL, &mT, &mR, &mB)
-        if (midX >= mL && midX <= mR && midY >= mT && midY <= mB)
-            return A_Index
-    }
-    return 1
 }
 
 NotifyError(msg) {
