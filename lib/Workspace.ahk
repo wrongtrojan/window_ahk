@@ -16,8 +16,7 @@ ToggleWorkspace(ws) {
             for hwnd in live
                 try WinMinimize(hwnd)
             state.Hidden := true
-            ToolTip("Workspace " state.Name " hidden")
-            SetTimer(() => ToolTip(), -1500)
+            Tip("工作区 " state.Name " 已隐藏")
             return
         }
     }
@@ -27,17 +26,35 @@ ToggleWorkspace(ws) {
 CloseLastWorkspace() {
     global WorkspaceStates, LastWorkspaceKey
     if (LastWorkspaceKey = "" || !WorkspaceStates.Has(LastWorkspaceKey)) {
-        ToolTip("No workspace to close")
-        SetTimer(() => ToolTip(), -1500)
+        Tip("没有可关闭的工作区")
         return
     }
     state := WorkspaceStates[LastWorkspaceKey]
-    for hwnd in LiveWorkspaceWindows(state)
-        try WinClose(hwnd)
+    launched := state.HasProp("Launched") ? state.Launched : Map()
+    reused := []
+    for hwnd in LiveWorkspaceWindows(state) {
+        if launched.Has(hwnd) {
+            try WinClose(hwnd)
+        } else {
+            reused.Push(hwnd)
+        }
+    }
+    if (reused.Length > 0) {
+        answer := MsgBox(
+            "工作区 " state.Name " 中有 " reused.Length " 个窗口在打开工作区之前就已存在。`n`n"
+            "是 = 一并关闭    否 = 只最小化    取消 = 保留",
+            "关闭工作区", "YesNoCancel Icon? 0x40000")
+        for hwnd in reused {
+            if (answer = "Yes") {
+                try WinClose(hwnd)
+            } else if (answer = "No") {
+                try WinMinimize(hwnd)
+            }
+        }
+    }
     WorkspaceStates.Delete(LastWorkspaceKey)
     LastWorkspaceKey := ""
-    ToolTip("Workspace " state.Name " closed")
-    SetTimer(() => ToolTip(), -1500)
+    Tip("工作区 " state.Name " 已关闭")
 }
 
 LiveWorkspaceWindows(state) {
@@ -61,12 +78,11 @@ AnyWindowShown(hwnds) {
 ActivateWorkspace(ws) {
     global WorkspaceBusy
     if WorkspaceBusy {
-        ToolTip("Workspace is already running")
-        SetTimer(() => ToolTip(), -1000)
+        Tip("工作区正在摆放中", 1000)
         return
     }
     if !ws.HasProp("Windows") || !(ws.Windows is Array) || ws.Windows.Length = 0 {
-        NotifyError("Workspace has no Windows")
+        NotifyError("工作区没有窗口")
         return
     }
 
@@ -122,7 +138,7 @@ ActivateWorkspace(ws) {
         }
     } catch Any as e {
         WorkspaceBusy := false
-        NotifyError("Workspace Failed: " e.Message)
+        NotifyError("工作区失败: " e.Message)
     }
 }
 
@@ -150,9 +166,16 @@ WorkspacePoll(ctx) {
                 }
             }
             if job.Hwnd {
-                try PlaceWorkspaceWindow(job.Hwnd, job.Entry)
-                catch
+                if IsWindowElevated(job.Hwnd) {
                     job.Failed := true
+                    job.Elevated := true
+                } else {
+                    try {
+                        PlaceWorkspaceWindow(job.Hwnd, job.Entry)
+                        Sleep(40)
+                    } catch
+                        job.Failed := true
+                }
                 job.Done := true
             }
         }
@@ -161,7 +184,7 @@ WorkspacePoll(ctx) {
         for job in ctx.Jobs
             if job.Done
                 done++
-        ToolTip("Workspace " ctx.Name ": " done "/" ctx.Jobs.Length)
+        ToolTip("工作区 " ctx.Name ": " done "/" ctx.Jobs.Length)
 
         if (pending > 0)
             return
@@ -173,10 +196,15 @@ WorkspacePoll(ctx) {
 
         global WorkspaceStates, LastWorkspaceKey
         hwnds := []
-        for job in ctx.Jobs
-            if job.Hwnd
-                hwnds.Push(job.Hwnd)
-        WorkspaceStates[ctx.Ws.Key] := { Name: ctx.Name, Hwnds: hwnds, Hidden: false }
+        launched := Map()
+        for job in ctx.Jobs {
+            if !job.Hwnd
+                continue
+            hwnds.Push(job.Hwnd)
+            if job.Launched
+                launched[job.Hwnd] := true
+        }
+        WorkspaceStates[ctx.Ws.Key] := { Name: ctx.Name, Hwnds: hwnds, Launched: launched, Hidden: false }
         LastWorkspaceKey := ctx.Ws.Key
 
         focus := ctx.Ws.HasProp("Focus") ? Number(ctx.Ws.Focus) : 0
@@ -188,19 +216,20 @@ WorkspacePoll(ctx) {
             if !job.Failed
                 continue
             id := job.Entry.HasProp("ID") ? job.Entry.ID : "?"
+            if job.HasProp("Elevated")
+                id .= " (管理员窗口，无法移动)"
             failed .= (failed = "" ? "" : ", ") . id
         }
         if (failed != "")
-            ToolTip("Workspace " ctx.Name " failed: " failed)
+            Tip("工作区 " ctx.Name " 部分失败: " failed, 2500)
         else
-            ToolTip("Workspace " ctx.Name " ready")
-        SetTimer(() => ToolTip(), -2500)
+            Tip("工作区 " ctx.Name " 已就绪", 2500)
     } catch Any as e {
         ctx.Finished := true
         if ctx.Armed
             try SetTimer(ctx.Tick, 0)
         WorkspaceBusy := false
-        NotifyError("Workspace Failed: " e.Message)
+        NotifyError("工作区失败: " e.Message)
     }
 }
 
@@ -237,6 +266,8 @@ IsManageableWindow(hwnd) {
         ex := WinGetExStyle(hwnd)
         if (ex & 0x80) ; WS_EX_TOOLWINDOW
             return false
+        if (WinGetClass(hwnd) ~= "^(Progman|WorkerW|Shell_TrayWnd|Shell_SecondaryTrayWnd)$")
+            return false
         return WinGetTitle(hwnd) != ""
     } catch {
         return false
@@ -250,77 +281,120 @@ PlaceWorkspaceWindow(hwnd, entry) {
     if !IsObject(mon)
         return
 
-    if (state = "max" || state = "min") {
-        ; Land on the target monitor before changing show state.
-        MoveWindowIgnoreBorders(hwnd, mon.L, mon.T, (mon.R - mon.L) * 0.5, (mon.B - mon.T) * 0.5)
-        if (state = "max")
-            WinMaximize(hwnd)
-        else
-            WinMinimize(hwnd)
+    if (state = "max") {
+        MaximizeOnMonitor(hwnd, mon)
+        return
+    }
+    if (state = "min") {
+        areaW := mon.R - mon.L
+        areaH := mon.B - mon.T
+        MoveWindowIgnoreBorders(hwnd, mon.L, mon.T, areaW * 0.5, areaH * 0.5, mon)
+        WinMinimize(hwnd)
         return
     }
 
     rect := [0, 0, 1, 1]
     if entry.HasProp("Rect") && (entry.Rect is Array) && entry.Rect.Length >= 4
         rect := entry.Rect
-    areaW := mon.R - mon.L
-    areaH := mon.B - mon.T
-    MoveWindowIgnoreBorders(hwnd,
-        mon.L + areaW * rect[1],
-        mon.T + areaH * rect[2],
-        areaW * rect[3],
-        areaH * rect[4])
+    MoveWindowToWorkAreaRect(hwnd, mon, rect)
+}
+
+; Returns a workspace window entry object, or "" on failure.
+CaptureEntryFromHwnd(hwnd) {
+    if !hwnd
+        return ""
+    try {
+        if (WinGetMinMax(hwnd) = -1) {
+            Tip("请先还原窗口再采集")
+            return ""
+        }
+        exe := WinGetProcessName(hwnd)
+        title := WinGetTitle(hwnd)
+        idPath := InferWindowIdAndPath(exe, title)
+        if (idPath.Path = "") {
+            try idPath.Path := WinGetProcessPath(hwnd)
+        }
+        mon := GetWorkAreaForWindow(hwnd)
+        if !IsObject(mon)
+            return ""
+        monitorName := DescribeMonitor(mon)
+        entry := { ID: idPath.ID, Path: idPath.Path, Monitor: monitorName }
+        if IsWindowElevated(hwnd)
+            entry._Elevated := true
+        if (WinGetMinMax(hwnd) = 1) {
+            entry.State := "max"
+            return entry
+        }
+        bounds := GetVisibleBounds(hwnd)
+        areaW := mon.R - mon.L
+        areaH := mon.B - mon.T
+        if (areaW <= 0 || areaH <= 0)
+            return ""
+        ; Round(x, n) returns a String in AHK v2; +0 keeps Config numeric.
+        entry.Rect := [
+            Round((bounds.L - mon.L) / areaW, 3) + 0,
+            Round((bounds.T - mon.T) / areaH, 3) + 0,
+            Round((bounds.R - bounds.L) / areaW, 3) + 0,
+            Round((bounds.B - bounds.T) / areaH, 3) + 0
+        ]
+        return entry
+    } catch {
+        return ""
+    }
+}
+
+; True when the window's process runs elevated while this script does not (UIPI blocks moves).
+IsWindowElevated(hwnd) {
+    if A_IsAdmin
+        return false
+    try {
+        pid := WinGetPID(hwnd)
+        ; PROCESS_QUERY_LIMITED_INFORMATION
+        hProc := DllCall("OpenProcess", "uint", 0x1000, "int", 0, "uint", pid, "ptr")
+        if !hProc
+            return true
+        hToken := 0
+        ok := DllCall("advapi32\OpenProcessToken", "ptr", hProc, "uint", 0x0008, "ptr*", &hToken)
+        DllCall("CloseHandle", "ptr", hProc)
+        if !ok
+            return true
+        elev := Buffer(4, 0)
+        ; TokenElevation = 20
+        got := DllCall("advapi32\GetTokenInformation", "ptr", hToken, "int", 20, "ptr", elev, "uint", 4, "uint*", &ret := 0)
+        DllCall("CloseHandle", "ptr", hToken)
+        return got && NumGet(elev, 0, "uint") != 0
+    } catch {
+        return false
+    }
+}
+
+InferWindowIdAndPath(exe, title) {
+    if RegExMatch(title, " - (.+?) - Obsidian", &m) {
+        vault := m[1]
+        return {
+            ID: "- " vault " - Obsidian ahk_exe Obsidian.exe",
+            Path: "obsidian://open?vault=" vault
+        }
+    }
+    return { ID: "ahk_exe " exe, Path: "" }
+}
+
+WorkspaceEntryToJsonLine(entry) {
+    return JSON.stringify(WindowEntryToMap(entry), 0, "")
 }
 
 CaptureActiveWindowLayout() {
     hwnd := WinExist("A")
     if !hwnd {
-        NotifyError("No active window")
+        NotifyError("没有活动窗口")
         return
     }
-    try {
-        exe := WinGetProcessName(hwnd)
-        mon := GetWorkAreaForWindow(hwnd)
-        monitorName := DescribeMonitor(mon)
-        if (WinGetMinMax(hwnd) = 1) {
-            line := Format('{{ "ID": "ahk_exe {1}", "Path": "", "Monitor": "{2}", "State": "max" }}', exe, monitorName)
-        } else if (WinGetMinMax(hwnd) = -1) {
-            ToolTip("Restore the window before capturing")
-            SetTimer(() => ToolTip(), -1500)
-            return
-        } else {
-            bounds := GetVisibleBounds(hwnd)
-            areaW := mon.R - mon.L
-            areaH := mon.B - mon.T
-            if (areaW <= 0 || areaH <= 0) {
-                NotifyError("Monitor work area is empty")
-                return
-            }
-            rx := Round((bounds.L - mon.L) / areaW, 3)
-            ry := Round((bounds.T - mon.T) / areaH, 3)
-            rw := Round((bounds.R - bounds.L) / areaW, 3)
-            rh := Round((bounds.B - bounds.T) / areaH, 3)
-            line := Format('{{ "ID": "ahk_exe {1}", "Path": "", "Monitor": "{2}", "Rect": [{3}, {4}, {5}, {6}] }}', exe, monitorName, rx, ry, rw, rh)
-        }
-        A_Clipboard := line
-        ToolTip("Copied: " line)
-        SetTimer(() => ToolTip(), -2500)
-    } catch Any as e {
-        NotifyError("Capture Failed: " e.Message)
+    entry := CaptureEntryFromHwnd(hwnd)
+    if !IsObject(entry) {
+        NotifyError("无法采集该窗口")
+        return
     }
-}
-
-GetVisibleBounds(hwnd) {
-    rect := Buffer(16, 0)
-    hr := DllCall("dwmapi\DwmGetWindowAttribute", "ptr", hwnd, "uint", 9, "ptr", rect, "uint", 16, "int")
-    if (hr = 0) {
-        return {
-            L: NumGet(rect, 0, "int"),
-            T: NumGet(rect, 4, "int"),
-            R: NumGet(rect, 8, "int"),
-            B: NumGet(rect, 12, "int")
-        }
-    }
-    WinGetPos(&x, &y, &w, &h, hwnd)
-    return {L: x, T: y, R: x + w, B: y + h}
+    line := WorkspaceEntryToJsonLine(entry)
+    A_Clipboard := line
+    Tip("已复制: " line, 2500)
 }

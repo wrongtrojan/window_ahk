@@ -1,35 +1,181 @@
 {
-  "Apps": [
-    { "Key": "!t", "ID": "ahk_class CASCADIA_HOSTING_WINDOW_CLASS", "Path": "wt.exe" },
-    { "Key": "!v", "ID": "ahk_exe Code.exe", "Path": "C:\\Users\\24051\\Desktop\\Code\\Code.lnk" },
-    { "Key": "!s", "ID": "ahk_exe Everything.exe", "Path": "C:\\Users\\24051\\Desktop\\Tool\\Everything.lnk" },
-    { "Key": "!g", "ID": "ahk_exe chrome.exe", "Path": "C:\\Users\\24051\\Desktop\\Search\\Chrome.lnk" },
-    { "Key": "!q", "ID": "ahk_exe QQ.exe", "Path": "C:\\Users\\24051\\Desktop\\Social\\QQ.lnk" },
-    { "Key": "!w", "ID": "ahk_exe Weixin.exe", "Path": "C:\\Users\\24051\\Desktop\\Social\\Weixin.lnk" }
-  ],
-  "Templates": [
-    { "Key": "^!m", "Ext": ".md", "Tpl": "# {{Name}}\n\nCreated: {{Time}}\n\n" },
-    { "Key": "^!c", "Ext": ".cpp", "Tpl": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello World\" << std::endl;\n    return 0;\n}" },
-    { "Key": "^!p", "Ext": ".py", "Tpl": "import os\n\ndef main():\n    print(\"Hello World\")\n\nif __name__ == '__main__':\n    main()" },
-    { "Key": "^!h", "Ext": ".h", "Tpl": "#ifndef HEADER_H\n#define HEADER_H\n\n#endif" },
-    { "Key": "^!k", "Ext": ".ahk", "Tpl": "; AutoHotkey v2 Script\n\n!j::MsgBox(\"Hello\")" }
-  ],
-  "Workspaces": [
+  "Apps":[
     {
-      "Key": "^!1",
-      "Name": "Research",
-      "Windows": [
-        { "ID": "ahk_exe Cursor.exe", "Path": "", "Monitor": "primary", "State": "max" },
-        { "ID": "ahk_exe zotero.exe", "Path": "D:\\Tool\\Zotero\\zotero.exe", "Monitor": "right", "Rect": [0, 0, 0.5, 1] },
-        { "ID": "- Article - Obsidian ahk_exe Obsidian.exe", "Path": "obsidian://open?vault=Article", "Monitor": "right", "Rect": [0.5, 0, 0.5, 1] }
-      ],
-      "Focus": 1,
-      "Timeout": 15000
+      "ID":"ahk_class CASCADIA_HOSTING_WINDOW_CLASS",
+      "Key":"!t",
+      "Path":"wt.exe"
+    },
+    {
+      "ID":"ahk_exe Code.exe",
+      "Key":"!v",
+      "Path":"C:\\Users\\24051\\Desktop\\Code\\Code.lnk"
+    },
+    {
+      "ID":"ahk_exe Everything.exe",
+      "Key":"!s",
+      "Path":"C:\\Users\\24051\\Desktop\\Tool\\Everything.lnk"
+    },
+    {
+      "ID":"ahk_exe chrome.exe",
+      "Key":"!g",
+      "Path":"C:\\Users\\24051\\Desktop\\Search\\Chrome.lnk"
+    },
+    {
+      "ID":"ahk_exe QQ.exe",
+      "Key":"!q",
+      "Path":"C:\\Users\\24051\\Desktop\\Social\\QQ.lnk"
+    },
+    {
+      "ID":"ahk_exe Weixin.exe",
+      "Key":"!w",
+      "Path":"C:\\Users\\24051\\Desktop\\Social\\Weixin.lnk"
+    },
+    {
+      "ID":"ahk_exe DeepSeek Harness.exe",
+      "Key":"!d",
+      "Path":"C:\\Users\\24051\\Desktop\\Search\\DeepSeek Harness.lnk"
     }
   ],
-  "Settings": {
-    "SwitchThreshold": 800,
-    "SnapRatios": [0.618, 0.5, 0.382],
-    "CenterRatio": 0.7
-  }
+  "Settings":{
+    "CapsNav":true,
+    "CenterRatio":0.7,
+    "FirstRunDone":false,
+    "SnapRatios":[
+      0.618,
+      0.5,
+      0.382
+    ],
+    "SwitchThreshold":800
+  },
+  "Templates":[
+    {
+      "Ext":".md",
+      "Key":"^!m",
+      "Tpl":"# {{Name}}\n\nCreated: {{Time}}\n\n"
+    },
+    {
+      "Ext":".cpp",
+      "Key":"^!c",
+      "Tpl":"#include <iostream>\n\nint main() {\n    std::cout << \"Hello World\" << std::endl;\n    return 0;\n}"
+    },
+    {
+      "Ext":".py",
+      "Key":"^!p",
+      "Tpl":"import os\n\ndef main():\n    print(\"Hello World\")\n\nif __name__ == '__main__':\n    main()"
+    },
+    {
+      "Ext":".h",
+      "Key":"^!h",
+      "Tpl":"#ifndef HEADER_H\n#define HEADER_H\n\n#endif"
+    },
+    {
+      "Ext":".ahk",
+      "Key":"^!k",
+      "Tpl":"; AutoHotkey v2 Script\n\n!j::MsgBox(\"Hello\")"
+    }
+  ],
+  "Workspaces":[
+    {
+      "Focus":1,
+      "Key":"^!1",
+      "Name":"Research",
+      "Timeout":15000,
+      "Windows":[
+        {
+          "ID":"ahk_exe Cursor.exe",
+          "Monitor":"primary",
+          "Path":"",
+          "State":"max"
+        },
+        {
+          "ID":"ahk_exe zotero.exe",
+          "Monitor":"right",
+          "Path":"D:\\Tool\\Zotero\\zotero.exe",
+          "Rect":[
+            0,
+            0,
+            0.5,
+            1
+          ]
+        },
+        {
+          "ID":"- Article - Obsidian ahk_exe Obsidian.exe",
+          "Monitor":"right",
+          "Path":"obsidian://open?vault=Article",
+          "Rect":[
+            0.5,
+            0,
+            0.5,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "Focus":1,
+      "Key":"^!2",
+      "Name":"Mathematics",
+      "Timeout":15000,
+      "Windows":[
+        {
+          "ID":"Introduction to Probability ahk_exe Obsidian.exe",
+          "Monitor":"right",
+          "Path":"obsidian://open?vault=Mathemetics&file=%E6%A6%82%E7%8E%87%E8%AE%BA%E4%B8%8E%E6%95%B0%E7%90%86%E7%BB%9F%E8%AE%A1%2FIntroduction%20to%20Probability%2C%20Second%20Edition%20%28Joseph%20K.%20Blitzstein%2C%20Jessica%20Hwang%29%20%28z-library.sk%2C%201lib.sk%2C%20z-lib.sk%29.pdf",
+          "Rect":[
+            0,
+            0,
+            0.5,
+            1
+          ]
+        },
+        {
+          "ID":"- Mathemetics - Obsidian ahk_exe Obsidian.exe",
+          "Monitor":"right",
+          "Path":"obsidian://open?vault=Mathemetics",
+          "Rect":[
+            0.5,
+            0,
+            0.5,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "Focus":1,
+      "Key":"^!3",
+      "Name":"test",
+      "Timeout":15000,
+      "Windows":[
+        {
+          "ID":"ahk_exe chrome.exe",
+          "Monitor":"primary",
+          "Path":"C:\\Users\\24051\\Desktop\\Search\\Chrome.lnk",
+          "State":"max"
+        },
+        {
+          "ID":"ahk_exe zotero.exe",
+          "Monitor":"right",
+          "Path":"D:\\Tool\\Zotero\\zotero.exe",
+          "Rect":[
+            0.0,
+            0.0,
+            0.5,
+            1.0
+          ]
+        },
+        {
+          "ID":"- Article - Obsidian ahk_exe Obsidian.exe",
+          "Monitor":"right",
+          "Path":"obsidian://open?vault=Article",
+          "Rect":[
+            0.5,
+            0.0,
+            0.5,
+            1.0
+          ]
+        }
+      ]
+    }
+  ]
 }

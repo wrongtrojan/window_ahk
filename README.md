@@ -1,238 +1,153 @@
-# Window Manager 工具包
+# <img src="assets/icon.png" width="32" align="center"> WindowManager
 
-这是一个基于 AutoHotkey v2 的窗口效率工具。配置写在同目录的 `Config.json` 里，脚本启动时读入并绑定热键。没有图形设置界面。
+AutoHotkey v2 窗口效率工具：应用热键、窗口贴边、文件模板、多屏工作区。配置存于 `Config.json`，可在设置窗口中编辑。
 
-它做这些事：
+## 运行
 
-- 用热键唤起、轮换或新开常用软件
-- 把当前窗口贴边、居中、最大化、置顶或关闭
-- 在多个任务窗口之间循环切换
-- 在资源管理器里按模板新建文件
-- 按住 CapsLock，用 `hjkl` 移动光标（类似 Vim）
-- 用热键拉起一整套 Workspace，把多个软件摆到一块或多块屏幕上
-
-## 怎么开始用
-
-1. 安装 [AutoHotkey v2](https://www.autohotkey.com/)，双击 `window.ahk`。也可以运行编译好的 `WindowManager.exe`。
-2. `Config.json` 必须和正在运行的脚本或 exe 放在同一个文件夹。改的是别的副本时，热键不会变。
-3. 改完 `Config.json` 后，按 `Alt + 反引号` 重启。反引号是美式键盘数字行最左边、和 `~` 同一颗键。重启没有窗口，只会短鸣一声。鸣声没出现，说明热键没触发，多半是当前软件先吃掉了这个组合。
-4. 托盘里只保留一份。开着两份时，热键会抢来抢去。
-
-热键字符和键盘的对应关系：
-
-| 写法 | 含义 | 例子 |
-| --- | --- | --- |
-| `!` | Alt | `!v` = Alt+V |
-| `^` | Ctrl | `^!1` = Ctrl+Alt+1 |
-| `+` | Shift | `+CapsLock` = Shift+CapsLock |
-| `#` | Win | `#e` = Win+E |
-
-## 每天会用到的热键
-
-这些热键写死在脚本里，不在 `Config.json` 中。
-
-### 摆放当前窗口
-
-- `Alt + Up`：最大化。
-- `Alt + Down`：按 `CenterRatio` 缩小后放到当前屏幕正中。窗口如果是最大化或最小化，会先还原。
-- `Alt + Left` / `Alt + Right`：贴到当前屏幕的左缘或右缘，高度铺满工作区。每按一次，宽度在 `SnapRatios` 里循环，默认是 61.8%、50%、38.2%。左右两边各自记次数，互不影响。
-- `Alt + A`：切换「总在最前」。屏幕上会短暂显示已置顶或已取消。
-- `Alt + X`：关闭当前窗口。这是单个窗口，不是整个 Workspace。
-
-贴边和居中都按**当前窗口所在屏幕的工作区**计算（避开任务栏），并补偿窗口四周的隐形边框。窗口被挪到另一块分辨率或缩放不同的屏幕时，会再量一次边框，避免外接屏上偏大、偏小或留缝。
-
-### 在已打开的窗口之间切换
-
-`Alt + F` 在当前任务窗口之间轮换：有标题、可见、不是工具窗口、也没有最小化的窗口。桌面、任务栏和搜索界面会被跳过。
-
-连续按才算同一次轮换。两次按键间隔超过 `SwitchThreshold`（默认 800 毫秒）后，从头再数。
-
-### 重启
-
-`Alt + 反引号` 重新加载本脚本或本 exe，并重新读取 `Config.json`。
-
-## Caps 导航层
-
-CapsLock 的系统功能被关掉了：单按不会切换大小写，指示灯也不会因为这个键亮起。
-
-按住 Caps 不放：
-
-| 按键 | 效果 |
+| 方式 | 读取的配置 |
 | --- | --- |
-| `H` `J` `K` `L` | 左、下、上、右 |
-| `U` | 退格 |
-| `O` | End |
-| `P` | Home |
-| 其它字母 | 被吃掉，不会打进文本框 |
+| `dist\WindowManager.exe` | `dist\Config.json` |
+| `WindowManager.ahk`（需 [AutoHotkey v2](https://www.autohotkey.com/)） | 根目录 `Config.json` |
 
-`Shift + Caps` 才是切换大小写。大写锁定已经开着时，再按 Caps 组合键不会来回拨动大小写状态，因此不会弹出系统的大小写提示。
+- 只运行其中一个，两者同时运行会抢热键。重复启动同一个会替换旧实例。
+- 首次启动自动打开设置窗口的「帮助」页。
+- 构建：`build.bat`。会结束运行中的 exe，不覆盖已有的 `dist\Config.json`；两份配置不一致时输出 `[WARN]`。`dist\` 不纳入 git。旁边没有 `Config.json` 时，exe 首次启动会生成一份默认配置。
 
-## 用热键打开软件
-
-`Config.json` 的 `Apps` 里每一项是一个软件。`Key` 是热键，`ID` 用来找已经打开的窗口，`Path` 是找不到窗口时用来启动的程序或快捷方式。
-
-按这个热键时：
-
-1. 一个窗口都没有：用 `Path` 启动。
-2. 当前窗口就是这个软件：再按一次会把它最小化。如果这个窗口已经置顶，并且同软件还有别的窗口，则改为切到下一个，不会最小化。只剩一个且已置顶时，只提示「只有一个窗口」。
-3. 当前窗口是别的软件：激活这个软件最近用过的下一个窗口。窗口若是最小化的，会先还原。
-4. 按住 `N` 再按这个热键：忽略已有窗口，再开一个新实例。
-
-例如配置里的 `!v` 是 Alt+V 打开 VS Code，`!g` 是 Alt+G 打开 Chrome。这些键以你自己的 `Config.json` 为准。
-
-## 在资源管理器里新建文件
-
-`Templates` 里每一项是一种新文件。热键**只在资源管理器窗口里有效**。焦点在桌面或其它程序上时会提示你先切到资源管理器。
-
-流程：
-
-1. 按下模板热键，例如 `Ctrl+Alt+M`（`^!m`）新建 Markdown。
-2. 输入文件名，不要带扩展名。留空则用 `NewFile`。名字里不能有 `\ / : * ? " < > |`。
-3. 文件出现在资源管理器当前打开的那个文件夹。已存在同名文件时不会覆盖。
-4. 模板里的 `{{Name}}` 换成文件名，`{{Time}}` 换成当时的 `yyyy-MM-dd HH:mm`。
-5. 写完后优先用 `code -r` 在 VS Code 里打开；本机没有 `code` 命令时，交给系统默认程序。
-
-JSON 里的换行写成 `\n`。反斜杠要写成 `\\`。
-
-## Workspace：一套屏幕布局
-
-一个 Workspace 是一组窗口和它们该待的位置。按下它的 `Key` 后：
-
-1. 每个条目先按 `ID` 找已经打开的窗口。同一个 `ID` 写了多次（例如两个 Chrome）时，每个条目分到不同窗口，不会抢同一个。
-2. 找不到就用 `Path` 启动，然后在后台等窗口出现。这段时间其它热键仍然能用。屏幕上会显示进度，例如 `Workspace Research: 2/3`。
-3. 找到之后按 `Monitor` 和 `Rect` 摆放。超过 `Timeout`（默认 15 秒）还没出现的条目会在提示里标失败。
-4. 全部完成后，激活 `Focus` 指定的第几个窗口。`Focus` 从 1 数，`1` 就是 `Windows` 数组的第一项。
-
-当前这份配置里，`Ctrl+Alt+1`（`^!1`）是 Research：
-
-- 主屏：Cursor 最大化
-- 右屏左半：Zotero
-- 右屏右半：Obsidian 的 `Article` 库
-- 摆完后焦点回到 Cursor
-
-### 隐藏、再打开、关闭
-
-- **再按同一个热键**：这套窗口还在、而且至少有一个没有最小化时，会把它们全部最小化。这就是「隐藏工作区」。
-- **再按一次**：窗口已最小化或已经被你关掉时，会重新摆放。缺的软件会再启动。
-- **`Ctrl+Alt+X`**：关闭**最近一次拉起**的那个 Workspace 里的窗口。程序若有未保存内容，可能会先问你要不要保存。`Alt+X` 只关当前这一个窗口，两者不同。
-
-隐藏状态只记在当前这次运行里。用 `Alt+反引号` 重启之后，第一次按 Workspace 热键是摆放，不是隐藏。
-
-### 屏幕和位置怎么写
-
-`Monitor`：
-
-- `primary`：主屏
-- `left`：最左边的屏
-- `right`：最右边的屏
-- `"1"`、`"2"`、`"3"`，或数字 `1`：按屏幕左边缘从左往右数的第 N 块
-
-指定的屏不存在时退回主屏。只有一块屏幕时，`right` 也会落到这块屏幕上，窗口会叠在一起。
-
-`Rect` 是 `[x, y, w, h]`，相对这块屏幕**工作区**的比例，一般在 0 到 1 之间：
-
-- `[0, 0, 1, 1]`：铺满工作区（省略 `Rect` 时也是这样）
-- `[0, 0, 0.5, 1]`：左半边
-- `[0.5, 0, 0.5, 1]`：右半边
-- `[0, 0, 0.618, 1]`：左侧约 61.8% 宽、上下铺满
-
-`State` 可以是 `normal`（默认）、`max`、`min`。写了 `max` 或 `min` 时忽略 `Rect`，但会先把窗口挪到目标屏，再最大化或最小化，避免最大化到错误的屏幕上。
-
-`Args` 可选，原样接在 `Path` 后面作为启动参数。
-
-### 不想手算比例时
-
-把窗口用鼠标摆到满意的位置，按 `Ctrl+Alt+Shift+W`。剪贴板里会出现一条 JSON，包含 `ahk_exe ...`、屏幕名和 `Rect`。补上 `Path`，贴进 `Windows` 数组，再按 `Alt+反引号` 重新加载。
-
-最大化的窗口会记成 `"State": "max"`。最小化的窗口要先还原再采集。
-
-### 同一个软件开着多个库或窗口
-
-`ahk_exe Obsidian.exe` 会命中任意一个 Obsidian 窗口。要锁定某个库，把窗口标题里稳定的那一段和进程名写在一起。标题在前，进程名在后：
-
-```json
-{
-  "ID": "- Article - Obsidian ahk_exe Obsidian.exe",
-  "Path": "obsidian://open?vault=Article",
-  "Monitor": "right",
-  "Rect": [0.5, 0, 0.5, 1]
-}
-```
-
-`Path` 用 `obsidian://open?vault=库名` 时，Obsidian 没开或开的是别的库，也会去打开这个库。库名要和 Obsidian 里显示的名字一致，区分大小写与空格。
-
-## Config 字段
-
-根对象有四块：`Apps`、`Templates`、`Workspaces`、`Settings`。某一块没写时，使用脚本内建的默认值。JSON 写错时会弹出 `Config Load Error`，热键保持上一次成功加载的状态，直到你改对并重启。
-
-### Apps[]
-
-- `Key`：热键，例如 `!v`
-- `ID`：窗口匹配表达式，见下文
-- `Path`：没有窗口时启动的 exe、快捷方式或命令
-
-### ID 怎么写、从哪看
-
-优先用进程名或窗口类名，比窗口标题稳。
-
-- `ahk_exe Cursor.exe`：进程名，大小写按任务管理器里的「名称」
-- `ahk_class CASCADIA_HOSTING_WINDOW_CLASS`：窗口类名。Windows Terminal 适合用这个，因为它的进程名不一定好认
-- `ahk_pid 12345`：进程号，重启程序后会变，一般只用来临时试验
-- `ahk_id 0x001F0A2E`：窗口句柄，关掉窗口就失效
-- `Visual Studio Code`：标题里的一段文字。标题会变，例如带上文件名之后就可能对不上
-
-可以组合。标题片段在前，条件在后，表示「标题里有这段，并且是这个进程」：
+## 文件
 
 ```text
-- Article - Obsidian ahk_exe Obsidian.exe
+WindowManager.ahk   入口：启动流程与热键表
+build.bat           编译到 dist\
+Config.json         配置
+assets\             图标
+lib\
+  ConfigStore.ahk   配置读写（先写临时文件再替换）
+  Hotkeys.ahk       热键绑定、校验、冲突检测
+  WindowActions.ahk 应用激活、贴边、居中、置顶、窗口轮换
+  Monitor.ahk       多屏与 DPI、窗口几何
+  Templates.ahk     新建文件模板
+  Workspace.ahk     工作区摆放 / 隐藏 / 关闭、窗口采集
+  Gui.ahk           GUI 公共件（DPI、居中、对话框）
+  SettingsUI.ahk    设置窗口
+  HelpText.ahk      帮助页正文
+  JSON.ahk          第三方 JSON 库
+tools\              Ahk2Exe 与基础 exe
 ```
 
-查看办法：
+## 内置热键
 
-- 任务管理器 →「详细信息」→「名称」。看到 `Cursor.exe` 就写 `ahk_exe Cursor.exe`。
-- AutoHotkey 自带的 Window Spy：鼠标移到目标窗口上，直接抄 `ahk_exe` 和 `ahk_class`。
-- PowerShell：`Get-Process | Sort-Object ProcessName | Select-Object ProcessName`。输出没有 `.exe`，配置里要自己加上。
+| 热键 | 作用 |
+| --- | --- |
+| `Alt+↑` | 最大化 |
+| `Alt+↓` | 居中，大小 = `CenterRatio` |
+| `Alt+←` / `Alt+→` | 贴左 / 贴右，连按在 `SnapRatios` 间轮换 |
+| `Alt+A` | 置顶切换 |
+| `Alt+X` | 关闭当前窗口 |
+| `Alt+F` | 在可见窗口间轮换（间隔超过 `SwitchThreshold` 重新计数） |
+| `Ctrl+Alt+,` | 设置窗口（托盘图标双击同效） |
+| `Ctrl+Alt+W` | 设置窗口 > 工作区 |
+| `Ctrl+Alt+X` | 关闭最近一个工作区 |
+| `Ctrl+Alt+Shift+W` | 复制当前窗口布局为 JSON |
+| ``Alt+` `` | 重载 |
 
-快捷方式的名字不等于进程名。`Code.lnk` 只适合填进 `Path`；`ID` 仍要写真实的 `Code.exe` 或 `Cursor.exe`。
+配置中的热键不能与上表重复，保存时校验。写法：`!` Alt，`^` Ctrl，`+` Shift，`#` Win，如 `^!m` = Ctrl+Alt+M。
 
-### Templates[]
+### Caps 导航层（`Settings.CapsNav`）
 
-- `Key`：热键，例如 `^!m`
-- `Ext`：扩展名，必须带点，例如 `.md`
-- `Tpl`：文件内容。`{{Name}}`、`{{Time}}` 会在创建时替换
+| 热键 | 作用 |
+| --- | --- |
+| `Caps+H/J/K/L` | ← ↓ ↑ → |
+| `Caps+U` / `O` / `P` | 退格 / End / Home |
+| `Shift+Caps` | 切换大小写 |
 
-### Settings
+开启时单按 Caps 不切换大小写；按住 Caps 时未列出的字母被屏蔽。关闭（`false`）后 CapsLock 恢复系统默认。
 
-- `SwitchThreshold`：毫秒。两次 `Alt+F` 间隔超过它，窗口轮换从第一项重新开始。
-- `SnapRatios`：`Alt+Left` / `Alt+Right` 循环使用的宽度比例，相对当前屏幕工作区宽度。
-- `CenterRatio`：`Alt+Down` 居中时，窗口宽高占工作区的比例，0 到 1。
+## 设置窗口
 
-### Workspaces[]
+五页：应用、模板、工作区、设置、帮助。修改先存于窗口，「保存并重载」时统一写入。
 
-- `Key`：拉起、以及再次按下时隐藏的热键
-- `Name`：进度提示里显示的名字
-- `Windows`：上面说的窗口列表
-- `Focus`：可选，摆完后激活第几个，从 1 开始。省略或 `0` 则不额外抢焦点
-- `Timeout`：可选，等待新窗口出现的毫秒数，默认 15000
+- **保存校验：** 热键合法性、重复、与内置键冲突、扩展名、模板文件。错误阻止保存；提醒（如路径不存在）可选择仍然保存。工作区窗口缺启动路径时，可点「自动补全路径」，从正在运行的程序补全。
+- **写入方式：** 先写临时文件，校验通过后再整体替换 `Config.json`。不保留 `.bak`。
+- **显示位置：** 窗口出现在鼠标所在屏幕；缩放与主屏不同的外接屏由系统缩放。
 
-`Windows[]` 的 `ID`、`Path` 与 `Apps` 相同。另外：
+## 应用（`Apps[]`）
 
-- `Monitor`：`primary` / `left` / `right` / 从左数的序号
-- `Rect`：可选，`[x, y, w, h]` 比例
-- `State`：可选，`normal` / `max` / `min`
-- `Args`：可选，启动参数
+| 字段 | 说明 |
+| --- | --- |
+| `Key` | 热键 |
+| `ID` | 窗口匹配，如 `ahk_exe chrome.exe` |
+| `Path` | 无窗口时启动的程序、快捷方式或 URL |
 
-一份最小例子：
+按下热键时的行为：
 
-```json
-{
-  "Key": "^!1",
-  "Name": "Coding",
-  "Windows": [
-    { "ID": "ahk_exe Code.exe", "Path": "C:\\Apps\\Code.lnk", "Monitor": "primary", "Rect": [0, 0, 0.618, 1] },
-    { "ID": "ahk_exe chrome.exe", "Path": "C:\\Apps\\Chrome.lnk", "Monitor": "right", "State": "max" }
-  ],
-  "Focus": 1,
-  "Timeout": 15000
-}
-```
+1. 没有窗口：启动 `Path`。
+2. 已在前台：最小化。窗口置顶且有多个时，改为切到下一个。
+3. 其余情况：激活或轮换该程序的窗口。
+4. 按住 `N` 再按热键：新开一个实例。
+
+设置窗口的「从窗口拾取」会自动填写 `ID` 和 `Path`。
+
+### ID 写法
+
+| 写法 | 匹配 |
+| --- | --- |
+| `ahk_exe Cursor.exe` | 进程名（推荐） |
+| `ahk_class CASCADIA_HOSTING_WINDOW_CLASS` | 窗口类 |
+| `- Article - Obsidian ahk_exe Obsidian.exe` | 标题片段 + 进程，标题片段在前 |
+
+`.lnk` 只能填在 `Path`，`ID` 必须写真实进程名。可以用 Window Spy 或任务管理器的「详细信息」页查看。
+
+## 模板（`Templates[]`）
+
+在资源管理器或桌面按热键，输入文件名，在当前文件夹新建文件（Win11 多标签时为当前标签）。不会覆盖同名文件。
+
+| 字段 | 说明 |
+| --- | --- |
+| `Key` | 热键 |
+| `Ext` | 扩展名，带点 |
+| `Kind` | `text` 文本 / `file` 复制文件 / `shellnew` 系统空白文档（同右键「新建」） |
+| `Tpl` | `text` 内容，`{{Name}}` 文件名，`{{Time}}` `yyyy-MM-dd HH:mm` |
+| `Source` | `file` 的模板路径，支持环境变量 |
+| `Open` | `code`（VS Code）/ `default`（系统默认）；省略时文本用 `code`，其余用 `default` |
+
+例：`{ "Key": "^!d", "Ext": ".docx", "Kind": "shellnew" }`。Office 的 docx、pptx 空白模板本身为 0 字节，Word、PowerPoint 能正常打开。
+
+## 工作区（`Workspaces[]`）
+
+按热键时：按 `ID` 复用已开窗口，没有则用 `Path` 启动并等待（`Timeout`），然后按 `Monitor` 和 `Rect` / `State` 摆放，最后激活第 `Focus` 个窗口。
+
+- 再按一次：隐藏（最小化）；隐藏状态下再按：重新摆放。
+- `Ctrl+Alt+X`：工作区启动的窗口直接关闭；原本已开的窗口会先询问关闭、最小化或保留。
+
+**编排步骤：**
+
+1. 按 `Ctrl+Alt+W` 打开工作区页，选择或新增工作区。
+2. 点「点选添加」，单击目标窗口；或点「下层窗口」，添加设置窗口下面的那个窗口。
+3. 根据需要调整屏幕、布局、比例、顺序。
+4. 点「测试布局」预览，再点「保存并重载」。
+
+| 字段 | 说明 |
+| --- | --- |
+| `Key` / `Name` | 热键 / 名称 |
+| `Windows[]` | `ID`、`Path`、`Monitor`、`Rect` 或 `State`、可选 `Args` |
+| `Focus` | 完成后激活第几个窗口，`0` 不激活 |
+| `Timeout` | 等待新窗口的毫秒数，默认 15000 |
+| `Monitor` | `primary` / `left` / `right` / 从左数第 N 块；不存在时回落主屏 |
+| `Rect` | `[x, y, w, h]`，相对屏幕工作区的比例，如 `[0.5, 0, 0.5, 1]` 为右半屏 |
+| `State` | `max` / `min`，填写后忽略 `Rect` |
+
+## 设置（`Settings`）
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `SwitchThreshold` | `800` | `Alt+F` 连按判定间隔（ms） |
+| `SnapRatios` | `[0.618, 0.5, 0.382]` | 贴边宽度轮换 |
+| `CenterRatio` | `0.7` | 居中窗口占比 |
+| `CapsNav` | `true` | Caps 导航层开关 |
+| `FirstRunDone` | `false` | 首次启动引导是否已显示 |
+
+## 常见问题
+
+- **热键无反应：** 多半被其它软件占用，或同时运行了 exe 和 `.ahk`。配置中写错的热键会被跳过，并在托盘气泡中列出。
+- **JSON 写错：** 本次以默认配置运行，设置窗口不会打开（避免覆盖文件）。修正后按 ``Alt+` `` 重载。
+- **管理员窗口无法移动：** 以管理员身份运行本程序。

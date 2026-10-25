@@ -3,7 +3,10 @@
 
 EnablePerMonitorDpi() {
     ; DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
-    try DllCall("SetThreadDpiAwarenessContext", "ptr", -4, "ptr")
+    static ctx := -4
+    try DllCall("SetProcessDpiAwarenessContext", "ptr", ctx, "int")
+    try DllCall("SetThreadDpiAwarenessContext", "ptr", ctx, "ptr")
+    CoordMode "Pixel", "Screen"
 }
 
 EnumMonitorsSorted() {
@@ -118,6 +121,22 @@ DescribeMonitor(mon) {
     return "primary"
 }
 
+; Visible window bounds (DWM extended frame), excluding the invisible resize border.
+GetVisibleBounds(hwnd) {
+    rect := Buffer(16, 0)
+    hr := DllCall("dwmapi\DwmGetWindowAttribute", "ptr", hwnd, "uint", 9, "ptr", rect, "uint", 16, "int")
+    if (hr = 0) {
+        return {
+            L: NumGet(rect, 0, "int"),
+            T: NumGet(rect, 4, "int"),
+            R: NumGet(rect, 8, "int"),
+            B: NumGet(rect, 12, "int")
+        }
+    }
+    WinGetPos(&x, &y, &w, &h, hwnd)
+    return {L: x, T: y, R: x + w, B: y + h}
+}
+
 GetFrameInsets(hwnd) {
     rect := Buffer(16, 0)
     hr := DllCall("dwmapi\DwmGetWindowAttribute", "ptr", hwnd, "uint", 9, "ptr", rect, "uint", 16, "int")
@@ -137,8 +156,8 @@ GetFrameInsets(hwnd) {
 }
 
 ; x,y,w,h are the desired visible bounds (work-area pixels), not the Win32 window rect.
-; Moves twice so insets are re-read after a cross-monitor DPI change.
-MoveWindowIgnoreBorders(hwnd, x, y, w, h) {
+; targetMon: when set, extra passes + center check so the window lands on that monitor after DPI change.
+MoveWindowIgnoreBorders(hwnd, x, y, w, h, targetMon := "") {
     if !IsNumber(hwnd)
         hwnd := WinExist(hwnd)
     if !hwnd
@@ -148,7 +167,70 @@ MoveWindowIgnoreBorders(hwnd, x, y, w, h) {
             WinRestore(hwnd)
     }
     ApplyFrameMove(hwnd, x, y, w, h)
-    Sleep(40)
+    Sleep(50)
+    ApplyFrameMove(hwnd, x, y, w, h)
+    if IsObject(targetMon) {
+        Sleep(50)
+        ApplyFrameMove(hwnd, x, y, w, h)
+        if !WindowCenterOnMonitor(hwnd, targetMon)
+            NudgeWindowOntoMonitor(hwnd, targetMon, x, y, w, h)
+    }
+}
+
+; Place using ratios [x,y,w,h] on a resolved monitor work area (resolution-independent).
+MoveWindowToWorkAreaRect(hwnd, mon, rect) {
+    if !IsObject(mon)
+        return
+    areaW := mon.R - mon.L
+    areaH := mon.B - mon.T
+    if (areaW <= 0 || areaH <= 0)
+        return
+    r := rect
+    if !(r is Array) || r.Length < 4
+        r := [0, 0, 1, 1]
+    MoveWindowIgnoreBorders(hwnd,
+        mon.L + areaW * r[1],
+        mon.T + areaH * r[2],
+        areaW * r[3],
+        areaH * r[4],
+        mon)
+}
+
+MaximizeOnMonitor(hwnd, mon) {
+    if !IsObject(mon)
+        return
+    areaW := mon.R - mon.L
+    areaH := mon.B - mon.T
+    MoveWindowIgnoreBorders(hwnd, mon.L, mon.T, areaW, areaH, mon)
+    Sleep(100)
+    WinMaximize(hwnd)
+}
+
+MonitorFromPointXY(x, y) {
+    pt := Buffer(8, 0)
+    NumPut("int", Round(x), pt, 0)
+    NumPut("int", Round(y), pt, 4)
+    return DllCall("MonitorFromPoint", "ptr", pt, "uint", 2, "ptr")
+}
+
+WindowCenterOnMonitor(hwnd, mon) {
+    try {
+        bounds := GetVisibleBounds(hwnd)
+        cx := (bounds.L + bounds.R) / 2
+        cy := (bounds.T + bounds.B) / 2
+        return MonitorFromPointXY(cx, cy) = mon.HMon
+    } catch {
+        return false
+    }
+}
+
+NudgeWindowOntoMonitor(hwnd, targetMon, x, y, w, h) {
+    cx := targetMon.L + (targetMon.R - targetMon.L) / 2
+    cy := targetMon.T + (targetMon.B - targetMon.T) / 2
+    try WinMove(Round(cx - 80), Round(cy - 80), 160, 160, hwnd)
+    Sleep(80)
+    ApplyFrameMove(hwnd, x, y, w, h)
+    Sleep(50)
     ApplyFrameMove(hwnd, x, y, w, h)
 }
 
