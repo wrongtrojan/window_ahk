@@ -2,6 +2,7 @@
 
 HelpText() {
     caps := (IsObject(GlobalConfig) && GlobalConfig.Settings.CapsNav) ? "开" : "关"
+    tr := (IsObject(GlobalConfig) && GlobalConfig.Settings.Translate) ? "开" : "关"
     lines := [
         "窗口",
         "  Alt+↑            最大化",
@@ -32,6 +33,10 @@ HelpText() {
         "  Caps+H/J/K/L     ← ↓ ↑ →",
         "  Caps+U / O / P   退格 / End / Home",
         "  Shift+Caps       切换大小写",
+        "",
+        "划词翻译（设置页 / 托盘开关，当前：" tr "）",
+        "  拖选或双击文字 → 点「译」→ 浮窗显示译文；Esc 或点别处关闭",
+        "  引擎             Google（国内需系统代理）/ 微软 Bing（国内可直连）",
         "",
         "系统",
         "  Ctrl+Alt+,       设置",

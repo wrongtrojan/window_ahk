@@ -1,4 +1,4 @@
-# <img src="assets/icon.png" width="32" align="center"> WindowManager
+# <img src="assets/icon.png" width="28" height="28" align="top" style="vertical-align: -4px;"> WindowManager
 
 AutoHotkey v2 窗口效率工具：应用热键、窗口贴边、文件模板、多屏工作区。配置存于 `Config.json`，可在设置窗口中编辑。
 
@@ -27,6 +27,7 @@ lib\
   Monitor.ahk       多屏与 DPI、窗口几何
   Templates.ahk     新建文件模板
   Workspace.ahk     工作区摆放 / 隐藏 / 关闭、窗口采集
+  Translate.ahk     划词翻译（译按钮 + 浮窗；Google / 微软）
   Gui.ahk           GUI 公共件（DPI、居中、对话框）
   SettingsUI.ahk    设置窗口
   HelpText.ahk      帮助页正文
@@ -136,6 +137,20 @@ tools\              Ahk2Exe 与基础 exe
 | `Rect` | `[x, y, w, h]`，相对屏幕工作区的比例，如 `[0.5, 0, 0.5, 1]` 为右半屏 |
 | `State` | `max` / `min`，填写后忽略 `Rect` |
 
+## 划词翻译
+
+拖选或双击选中文字后，鼠标右下角出现绿色「译」按钮（3 秒后自动消失）。点击后通过 `Ctrl+C` 读取选中文本（原剪贴板内容自动恢复），请求所选引擎并在浮窗显示译文（单次最多 1000 字）。点击别处或按 `Esc` 关闭浮窗。
+
+| 引擎 | 网络 |
+| --- | --- |
+| Google | 国内需系统代理 |
+| 微软翻译（Bing） | 国内可直连 |
+
+两者均免费、无需账号。
+
+- 可在「设置」页或托盘菜单随时开关，并选择引擎、原语言、目标语言；「测试」按钮用当前选择发一次请求。
+- 无需配置网络：Windows 开了系统代理（如 Clash）就走代理，否则直连。
+
 ## 设置（`Settings`）
 
 | 字段 | 默认 | 说明 |
@@ -144,6 +159,10 @@ tools\              Ahk2Exe 与基础 exe
 | `SnapRatios` | `[0.618, 0.5, 0.382]` | 贴边宽度轮换 |
 | `CenterRatio` | `0.7` | 居中窗口占比 |
 | `CapsNav` | `true` | Caps 导航层开关 |
+| `Translate` | `true` | 划词翻译开关 |
+| `TranslateFrom` | `"auto"` | 原语言代码（`auto` 自动检测） |
+| `TranslateTo` | `"zh-CN"` | 目标语言代码 |
+| `TranslateEngine` | `"google"` | `google` / `bing` |
 | `FirstRunDone` | `false` | 首次启动引导是否已显示 |
 
 ## 常见问题

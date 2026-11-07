@@ -19,6 +19,10 @@ DefaultConfigMap() {
             "SnapRatios", [0.618, 0.5, 0.382],
             "CenterRatio", 0.7,
             "CapsNav", 1,
+            "Translate", 1,
+            "TranslateFrom", "auto",
+            "TranslateTo", "zh-CN",
+            "TranslateEngine", "google",
             "FirstRunDone", 0
         ),
         "Workspaces", []
@@ -83,6 +87,14 @@ NormalizeConfigMap(cfg) {
     settings["SnapRatios"] := ratios.Length ? ratios : defSet["SnapRatios"]
     for key in ConfigBoolSettings()
         settings[key] := ToBool(settings.Get(key, defSet[key]))
+    for key in ["TranslateFrom", "TranslateTo", "TranslateEngine"] {
+        val := Trim(String(settings.Get(key, defSet[key])))
+        settings[key] := (val = "") ? defSet[key] : val
+    }
+    if !RegExMatch(settings["TranslateEngine"], "^(google|bing)$")
+        settings["TranslateEngine"] := defSet["TranslateEngine"]
+    if settings.Has("TranslateProxy")
+        settings.Delete("TranslateProxy")
     out["Settings"] := settings
 
     for app in out["Apps"]
@@ -138,7 +150,7 @@ ToNumberOr(v, fallback) {
 }
 
 ConfigBoolSettings() {
-    return ["CapsNav", "FirstRunDone"]
+    return ["CapsNav", "Translate", "FirstRunDone"]
 }
 
 ; Accepts 1/0, "true"/"false" and JSON.true/JSON.false; returns 1 or 0.
@@ -201,6 +213,19 @@ MarkFirstRunDone() {
         cfg["Settings"]["FirstRunDone"] := 1
         WriteConfigFile(cfg)
         GlobalConfig.Settings.FirstRunDone := 1
+    }
+}
+
+; Persists Settings.Translate without reloading and updates in-memory GlobalConfig.
+SaveTranslateEnabled(enabled) {
+    global GlobalConfig
+    val := enabled ? 1 : 0
+    if IsObject(GlobalConfig)
+        GlobalConfig.Settings.Translate := val
+    try {
+        cfg := LoadConfigMap()
+        cfg["Settings"]["Translate"] := val
+        WriteConfigFile(cfg)
     }
 }
 

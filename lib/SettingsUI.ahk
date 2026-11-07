@@ -163,10 +163,36 @@ BuildSettingsGui(g) {
     g.Add("Text", "x22 y118", "Alt+↓ 居中窗口占屏比例（0–1）")
     SUI.SetCenter := g.Add("Edit", "x300 y114 w120")
     SUI.SetCaps := g.Add("Checkbox", "x22 y150 w740", "启用 CapsLock 导航层（按住 Caps + H/J/K/L 方向，U 退格，O End，P Home）。关闭后 CapsLock 恢复系统默认。")
-    for ctrl in [SUI.SetSwitch, SUI.SetSnap, SUI.SetCenter, SUI.SetCaps]
-        ctrl.OnEvent(ctrl.Type = "CheckBox" ? "Click" : "Change", (*) => SettingsSetDirty(true))
-    g.Add("Text", "x22 y196 w740", "配置文件：" ConfigPath())
-    g.Add("Button", "x22 y222 w140", "打开配置文件夹").OnEvent("Click", (*) => Run('explorer.exe /select,"' ConfigPath() '"'))
+
+    g.Add("GroupBox", "x22 y186 w756 h154", "划词翻译（自动使用系统代理）")
+    SUI.SetTranslate := g.Add("Checkbox", "x36 y212 w500", "启用划词翻译（拖选或双击选中文字后，鼠标旁显示「译」按钮）")
+    g.Add("Text", "x36 y246", "原语言")
+    fromLabels := []
+    for item in TranslateLanguages(true)
+        fromLabels.Push(item.Label)
+    SUI.SetTrFrom := g.Add("DropDownList", "x92 y242 w160", fromLabels)
+    g.Add("Text", "x274 y246", "目标语言")
+    toLabels := []
+    for item in TranslateLanguages(false)
+        toLabels.Push(item.Label)
+    SUI.SetTrTo := g.Add("DropDownList", "x338 y242 w160", toLabels)
+    g.Add("Text", "x36 y282", "引擎")
+    engineLabels := []
+    for item in TranslateEngines()
+        engineLabels.Push(item.Label)
+    SUI.SetTrEngine := g.Add("DropDownList", "x92 y278 w406", engineLabels)
+    g.Add("Button", "x512 y277 w72", "测试").OnEvent("Click", (*) => SettingsTestTranslate())
+    SUI.SetTrStatus := g.Add("Text", "x36 y312 w732 h20 cGray +0xC", "")
+
+    for ctrl in [SUI.SetSwitch, SUI.SetSnap, SUI.SetCenter]
+        ctrl.OnEvent("Change", (*) => SettingsSetDirty(true))
+    for ctrl in [SUI.SetCaps, SUI.SetTranslate]
+        ctrl.OnEvent("Click", (*) => SettingsSetDirty(true))
+    for ctrl in [SUI.SetTrFrom, SUI.SetTrTo, SUI.SetTrEngine]
+        ctrl.OnEvent("Change", (*) => SettingsSetDirty(true))
+
+    g.Add("Text", "x22 y360 w740", "配置文件：" ConfigPath())
+    g.Add("Button", "x22 y384 w140", "打开配置文件夹").OnEvent("Click", (*) => Run('explorer.exe /select,"' ConfigPath() '"'))
 
     ; ---------------- Help ----------------
     SUI.Tab.UseTab(5)
@@ -687,7 +713,27 @@ SettingsLoadSettingsTab() {
     SUI.SetSnap.Value := snap
     SUI.SetCenter.Value := SettingsNum(s["CenterRatio"])
     SUI.SetCaps.Value := s["CapsNav"] ? 1 : 0
+    SUI.SetTranslate.Value := s["Translate"] ? 1 : 0
+    SettingsChoose(SUI.SetTrFrom, TranslateLabelFromCode(s["TranslateFrom"], true))
+    SettingsChoose(SUI.SetTrTo, TranslateLabelFromCode(s["TranslateTo"], false))
+    SettingsChoose(SUI.SetTrEngine, TranslateEngineLabel(s["TranslateEngine"]))
+    SUI.SetTrStatus.Value := ""
     SUI.Loading := false
+}
+
+SettingsTestTranslate() {
+    if !IsObject(SUI)
+        return
+    SUI.SetTrStatus.Value := "测试中…"
+    from := TranslateCodeFromLabel(SUI.SetTrFrom.Text, "auto")
+    to := TranslateCodeFromLabel(SUI.SetTrTo.Text, "zh-CN")
+    TranslateAsync("Hello, world", from, to, SettingsOnTestTranslateDone, TranslateEngineCode(SUI.SetTrEngine.Text))
+}
+
+SettingsOnTestTranslateDone(res) {
+    if !IsObject(SUI)
+        return
+    try SUI.SetTrStatus.Value := res.Ok ? ("成功（" res.Engine " · " TranslateRouteLabel() "）: " res.Text) : res.Error
 }
 
 SettingsApplySettingsTab(errors) {
@@ -721,6 +767,10 @@ SettingsApplySettingsTab(errors) {
     else
         errors.Push("设置：居中比例需为 0–1 之间的数字")
     s["CapsNav"] := SUI.SetCaps.Value ? 1 : 0
+    s["Translate"] := SUI.SetTranslate.Value ? 1 : 0
+    s["TranslateFrom"] := TranslateCodeFromLabel(SUI.SetTrFrom.Text, "auto")
+    s["TranslateTo"] := TranslateCodeFromLabel(SUI.SetTrTo.Text, "zh-CN")
+    s["TranslateEngine"] := TranslateEngineCode(SUI.SetTrEngine.Text)
 }
 
 ; ---------------- Save / close ----------------
@@ -788,6 +838,9 @@ SettingsCollectIssues(&errors, &warnings, &missingPaths) {
     missingPaths := 0
     draft := SUI.Draft
     SettingsApplySettingsTab(errors)
+    if (draft["Settings"]["TranslateFrom"] != "auto"
+        && StrLower(draft["Settings"]["TranslateFrom"]) = StrLower(draft["Settings"]["TranslateTo"]))
+        warnings.Push("设置：划词翻译的原语言与目标语言相同（" draft["Settings"]["TranslateTo"] "）")
     for p in CollectHotkeyProblems(draft)
         errors.Push(p.Message)
 

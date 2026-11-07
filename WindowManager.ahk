@@ -14,6 +14,7 @@
 #Include lib\WindowActions.ahk
 #Include lib\Templates.ahk
 #Include lib\Workspace.ahk
+#Include lib\Translate.ahk
 #Include lib\HelpText.ahk
 #Include lib\SettingsUI.ahk
 
@@ -26,14 +27,16 @@ if !A_IsCompiled && FileExist(A_ScriptDir "\assets\app.ico")
 A_IconTip := "WindowManager"
 A_TrayMenu.Insert("1&", "设置…", (*) => ShowSettings(1))
 A_TrayMenu.Insert("2&", "工作区编排…", (*) => ShowSettings(3))
-A_TrayMenu.Insert("3&", "帮助", (*) => ShowSettings(5))
-A_TrayMenu.Insert("4&")
+A_TrayMenu.Insert("3&", "划词翻译", ToggleTranslateFromTray)
+A_TrayMenu.Insert("4&", "帮助", (*) => ShowSettings(5))
+A_TrayMenu.Insert("5&")
 A_TrayMenu.Default := "设置…"
 
 global GlobalConfig := ""
 global capsLayer := false
 firstRun := !FileExist(ConfigPath())
 LoadConfig()
+SyncTranslateTrayCheck()
 BindAllConfigHotkeys()
 if (firstRun || !GlobalConfig.Settings.FirstRunDone)
     SetTimer(OpenFirstRunSettings, -500)

@@ -126,6 +126,48 @@ ShowGuiCenteredOn(g, owner, w, h) {
     }
 }
 
+; Mouse position for popup placement. Read inside the System-DPI context: coordinates read on the
+; Per-Monitor-v2 script thread are physical pixels and would land on the wrong monitor here.
+PopupAnchorFromMouse() {
+    prev := GuiDpiBegin()
+    try {
+        CoordMode("Mouse", "Screen")
+        MouseGetPos(&px, &py)
+    } finally {
+        GuiDpiEnd(prev)
+    }
+    return { X: px, Y: py }
+}
+
+; Shows a non-activating popup next to anchor, clamped to the anchor's monitor.
+ShowPopupAt(g, w, h, anchor, offsetX := 10, offsetY := 14) {
+    prev := GuiDpiBegin()
+    try {
+        mon := MonitorIndexAtPoint(anchor.X, anchor.Y)
+        MonitorGetWorkArea(mon, &l, &t, &r, &b)
+        g.Show("Hide w" w " h" h)
+        WinGetPos(, , &gw, &gh, g.Hwnd)
+        x := Min(Max(l + 4, anchor.X + offsetX), Max(l + 4, r - gw - 4))
+        y := Min(Max(t + 4, anchor.Y + offsetY), Max(t + 4, b - gh - 4))
+        WinMove(x, y, , , g.Hwnd)
+        g.Show("NoActivate")
+    } finally {
+        GuiDpiEnd(prev)
+    }
+}
+
+ShowPopupNearMouse(g, w, h, offsetX := 10, offsetY := 14) {
+    ShowPopupAt(g, w, h, PopupAnchorFromMouse(), offsetX, offsetY)
+}
+
+; Windows 11 rounded corners and border color (RGB); ignored on Windows 10.
+; corner: 2 = round, 3 = small round.
+ApplyPopupFrame(hwnd, borderRgb, corner := 2) {
+    bgr := ((borderRgb & 0xFF) << 16) | (borderRgb & 0xFF00) | ((borderRgb >> 16) & 0xFF)
+    try DllCall("dwmapi\DwmSetWindowAttribute", "ptr", hwnd, "uint", 33, "int*", corner, "uint", 4)
+    try DllCall("dwmapi\DwmSetWindowAttribute", "ptr", hwnd, "uint", 34, "uint*", bgr, "uint", 4)
+}
+
 ; MsgBox owned by g so it stays above an AlwaysOnTop GUI and on the same monitor.
 GuiMsgBox(g, text, title := "WindowManager", options := "") {
     owner := (IsObject(g) && g.Hwnd) ? " Owner" g.Hwnd : ""
