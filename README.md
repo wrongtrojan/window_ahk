@@ -1,173 +1,135 @@
 # <img src="assets/icon.png" width="28" height="28" align="top" style="vertical-align: -4px;"> WindowManager
 
-AutoHotkey v2 窗口效率工具：应用热键、窗口贴边、文件模板、多屏工作区。配置存于 `Config.json`，可在设置窗口中编辑。
+Windows 快捷键驱动的桌面效率工具。基于 AutoHotkey v2，提供窗口平铺与居中、应用快速切换、多显示器工作区编排、资源管理器新建文件模板、CapsLock 导航层与划词翻译。
 
-## 运行
+## 快速开始
 
-| 方式 | 读取的配置 |
+- 直接运行 [Releases](https://github.com/wrongtrojan/window_ahk/releases) 中的 `WindowManager.exe`，或使用 [AutoHotkey v2](https://www.autohotkey.com/) 运行 `WindowManager.ahk`（两者不要同时运行）。
+- 首次启动会在同目录生成默认 `Config.json` 并打开帮助页。
+- 按 `Ctrl+Alt+,` 或双击托盘图标打开设置窗口，所有热键与参数均可直接编辑。
+
+## 默认快捷键
+
+### 窗口控制
+
+| 热键 | 作用 |
 | --- | --- |
-| `dist\WindowManager.exe` | `dist\Config.json` |
-| `WindowManager.ahk`（需 [AutoHotkey v2](https://www.autohotkey.com/)） | 根目录 `Config.json` |
+| `Alt+↑` | 最大化当前窗口 |
+| `Alt+↓` | 居中当前窗口（默认占屏 `0.7`） |
+| `Alt+←` / `Alt+→` | 贴左 / 贴右，连续按下在 `0.618 / 0.5 / 0.382` 宽度间轮换 |
+| `Alt+A` | 切换当前窗口置顶 |
+| `Alt+X` | 关闭当前窗口 |
+| `Alt+F` | 在可见窗口间轮换 |
 
-- 只运行其中一个，两者同时运行会抢热键。重复启动同一个会替换旧实例。
-- 首次启动自动打开设置窗口的「帮助」页。
-- 构建：`build.bat`。会结束运行中的 exe，不覆盖已有的 `dist\Config.json`；两份配置不一致时输出 `[WARN]`。`dist\` 不纳入 git。旁边没有 `Config.json` 时，exe 首次启动会生成一份默认配置。
+### 工作区、翻译与系统
 
-## 文件
+| 热键 | 作用 |
+| --- | --- |
+| `Ctrl+Alt+,` | 打开设置窗口 |
+| `Ctrl+Alt+W` | 打开设置窗口「工作区」页 |
+| `Ctrl+Alt+X` | 关闭最近激活的工作区 |
+| `Ctrl+Alt+Shift+W` | 采集当前窗口布局并复制为 JSON |
+| `Ctrl+Alt+T` | 划词翻译开 / 关（同托盘菜单「划词翻译」） |
+| ``Alt+` `` | 重载配置与脚本 |
+
+### CapsLock 导航层
+
+在「设置」页可独立开关。开启时单按 `CapsLock` 不切换大小写，按住 `CapsLock` 组合以下按键：
+
+| 热键 | 作用 |
+| --- | --- |
+| `Caps+H / J / K / L` | `←` `↓` `↑` `→` |
+| `Caps+U / O / P` | `Backspace` / `End` / `Home` |
+| `Shift+Caps` | 切换大小写锁定 |
+
+## 核心功能
+
+### 应用切换
+
+为常用程序绑定全局热键，单键完成三种状态切换：
+
+1. **未运行**：按配置的 `Path` 启动程序、快捷方式或 URL。
+2. **在后台**：激活窗口；同一程序有多个窗口时依次轮换。
+3. **已在前台**：最小化窗口（若窗口处于置顶状态且存在多个实例，则切到下一个）。
+4. **强制新开**：按住 `N` 再按热键，直接启动新实例。
+
+在设置窗口可通过「从窗口拾取」点击目标窗口自动填入进程识别符与启动路径。
+
+### 多屏工作区
+
+将一组窗口的所属屏幕（`primary` / `left` / `right` / 屏幕序号）与位置比例（`[x, y, w, h]` 或 `max` / `min`）保存为一个工作区：
+
+- **一键就位**：按工作区热键复用已有窗口并启动缺失程序，按比例摆放后聚焦指定窗口。
+- **再次按下**：一键最小化隐藏该工作区所有窗口；隐藏状态下再按恢复。
+- **关闭工作区（`Ctrl+Alt+X`）**：由工作区新启动的窗口直接关闭；打开工作区前就已存在的窗口会弹窗询问一并关闭、最小化或保留。
+
+### 文件模板
+
+在资源管理器当前目录（支持 Win11 多标签）或桌面按下模板热键，输入文件名即可新建文件（同名文件不覆盖）：
+
+- **文本内容（`text`）**：写入预设文本，支持 `{{Name}}`（文件名）与 `{{Time}}`（当前时间）占位符。
+- **复制文件（`file`）**：复制指定模板文件（如带排版的 `.docx`）。
+- **系统空白文档（`shellnew`）**：调用系统右键「新建」机制生成空白文档，适合 `.docx` / `.pptx` / `.xlsx`。
+
+### 划词翻译
+
+鼠标拖选或双击选中文本后，光标右下角浮出「译」按钮（3 秒无操作自动收起）。点击后读取选中文本（自动保护并恢复原剪贴板内容），在浮窗内展示译文（单次上限 1000 字符），按 `Esc` 或点击外部关闭。
+
+- **引擎**：内置 Google 翻译（国内需系统代理）与微软 Bing 翻译（国内可直连），均免费且无需配置密钥。
+- **网络**：自动检测并使用 Windows 系统代理设置，无代理时直连。
+
+## 配置与构建
+
+所有配置保存在程序同目录的 `Config.json` 中。通过设置界面保存时会先校验热键合法性、重复项与内置键冲突，写入临时文件验证通过后再原子替换原文件。
+
+运行 `build.bat` 可将脚本编译为 `dist\WindowManager.exe`（构建脚本会自动停止运行中的旧进程，且不覆盖已有的 `dist\Config.json`）。
+
+<details>
+<summary>Config.json 字段与项目结构参考</summary>
+
+### 窗口 ID 匹配写法
+
+| 写法 | 匹配规则 |
+| --- | --- |
+| `ahk_exe Cursor.exe` | 按进程名匹配（推荐，注意 `.lnk` 只能填在 `Path`） |
+| `ahk_class CASCADIA_HOSTING_WINDOW_CLASS` | 按窗口类名匹配 |
+| `- Obsidian ahk_exe Obsidian.exe` | 标题片段 + 进程名组合（标题片段在前） |
+
+### Config.json 顶层结构
+
+| 节点 | 主要字段 |
+| --- | --- |
+| `Settings` | `SwitchThreshold`（`800`）、`SnapRatios`（`[0.618, 0.5, 0.382]`）、`CenterRatio`（`0.7`）、`CapsNav`（`true`）、`Translate`（`true`）、`TranslateFrom`（`"auto"`）、`TranslateTo`（`"zh-CN"`）、`TranslateEngine`（`"google"` / `"bing"`） |
+| `Apps[]` | `Key`（热键，如 `"!t"`）、`ID`（窗口匹配符）、`Path`（启动路径） |
+| `Templates[]` | `Key`、`Ext`（带点扩展名）、`Kind`（`text` / `file` / `shellnew`）、`Tpl`、`Source`、`Open`（`code` / `default`） |
+| `Workspaces[]` | `Key`、`Name`、`Focus`（聚焦序号）、`Timeout`（默认 `15000`）、`Windows[]`（含 `ID`、`Path`、`Monitor`、`Rect` 或 `State`、`Args`） |
+
+热键修饰符写法：`!` Alt，`^` Ctrl，`+` Shift，`#` Win（例如 `^!m` 表示 `Ctrl+Alt+M`）。
+
+### 目录结构
 
 ```text
-WindowManager.ahk   入口：启动流程与热键表
-build.bat           编译到 dist\
-Config.json         配置
-assets\             图标
+WindowManager.ahk   入口与内置热键绑定
+build.bat           编译脚本（输出至 dist\）
+Config.json         配置文件
 lib\
-  ConfigStore.ahk   配置读写（先写临时文件再替换）
-  Hotkeys.ahk       热键绑定、校验、冲突检测
-  WindowActions.ahk 应用激活、贴边、居中、置顶、窗口轮换
-  Monitor.ahk       多屏与 DPI、窗口几何
-  Templates.ahk     新建文件模板
-  Workspace.ahk     工作区摆放 / 隐藏 / 关闭、窗口采集
-  Translate.ahk     划词翻译（译按钮 + 浮窗；Google / 微软）
-  Gui.ahk           GUI 公共件（DPI、居中、对话框）
-  SettingsUI.ahk    设置窗口
-  HelpText.ahk      帮助页正文
-  JSON.ahk          第三方 JSON 库
-tools\              Ahk2Exe 与基础 exe
+  Gui.ahk           无边框窗口、卡片、对话框与多屏 DPI 适配
+  SettingsUI.ahk    设置界面
+  WindowActions.ahk 窗口平铺、居中、置顶、轮换与应用激活
+  Workspace.ahk     工作区编排、隐藏与关闭
+  Templates.ahk     资源管理器新建文件模板
+  Translate.ahk     划词翻译（Google / 微软 Bing）
+  ConfigStore.ahk   配置读写与归一化
+  Hotkeys.ahk       热键注册与冲突校验
+  Monitor.ahk       多显示器工作区与坐标换算
+  HelpText.ahk      内置帮助页文本
+  JSON.ahk          JSON 解析与序列化
 ```
 
-## 内置热键
-
-| 热键 | 作用 |
-| --- | --- |
-| `Alt+↑` | 最大化 |
-| `Alt+↓` | 居中，大小 = `CenterRatio` |
-| `Alt+←` / `Alt+→` | 贴左 / 贴右，连按在 `SnapRatios` 间轮换 |
-| `Alt+A` | 置顶切换 |
-| `Alt+X` | 关闭当前窗口 |
-| `Alt+F` | 在可见窗口间轮换（间隔超过 `SwitchThreshold` 重新计数） |
-| `Ctrl+Alt+,` | 设置窗口（托盘图标双击同效） |
-| `Ctrl+Alt+W` | 设置窗口 > 工作区 |
-| `Ctrl+Alt+X` | 关闭最近一个工作区 |
-| `Ctrl+Alt+Shift+W` | 复制当前窗口布局为 JSON |
-| `Ctrl+Alt+T` | 划词翻译开 / 关（同托盘菜单「划词翻译」） |
-| ``Alt+` `` | 重载 |
-
-配置中的热键不能与上表重复，保存时校验。写法：`!` Alt，`^` Ctrl，`+` Shift，`#` Win，如 `^!m` = Ctrl+Alt+M。
-
-### Caps 导航层（`Settings.CapsNav`）
-
-| 热键 | 作用 |
-| --- | --- |
-| `Caps+H/J/K/L` | ← ↓ ↑ → |
-| `Caps+U` / `O` / `P` | 退格 / End / Home |
-| `Shift+Caps` | 切换大小写 |
-
-开启时单按 Caps 不切换大小写；按住 Caps 时未列出的字母被屏蔽。关闭（`false`）后 CapsLock 恢复系统默认。
-
-## 设置窗口
-
-五页：应用、模板、工作区、设置、帮助。修改先存于窗口，「保存并重载」时统一写入。
-
-- **保存校验：** 热键合法性、重复、与内置键冲突、扩展名、模板文件。错误阻止保存；提醒（如路径不存在）可选择仍然保存。工作区窗口缺启动路径时，可点「自动补全路径」，从正在运行的程序补全。
-- **写入方式：** 先写临时文件，校验通过后再整体替换 `Config.json`。不保留 `.bak`。
-- **显示位置：** 窗口出现在鼠标所在屏幕；缩放与主屏不同的外接屏由系统缩放。
-
-## 应用（`Apps[]`）
-
-| 字段 | 说明 |
-| --- | --- |
-| `Key` | 热键 |
-| `ID` | 窗口匹配，如 `ahk_exe chrome.exe` |
-| `Path` | 无窗口时启动的程序、快捷方式或 URL |
-
-按下热键时的行为：
-
-1. 没有窗口：启动 `Path`。
-2. 已在前台：最小化。窗口置顶且有多个时，改为切到下一个。
-3. 其余情况：激活或轮换该程序的窗口。
-4. 按住 `N` 再按热键：新开一个实例。
-
-设置窗口的「从窗口拾取」会自动填写 `ID` 和 `Path`。
-
-### ID 写法
-
-| 写法 | 匹配 |
-| --- | --- |
-| `ahk_exe Cursor.exe` | 进程名（推荐） |
-| `ahk_class CASCADIA_HOSTING_WINDOW_CLASS` | 窗口类 |
-| `- Article - Obsidian ahk_exe Obsidian.exe` | 标题片段 + 进程，标题片段在前 |
-
-`.lnk` 只能填在 `Path`，`ID` 必须写真实进程名。可以用 Window Spy 或任务管理器的「详细信息」页查看。
-
-## 模板（`Templates[]`）
-
-在资源管理器或桌面按热键，输入文件名，在当前文件夹新建文件（Win11 多标签时为当前标签）。不会覆盖同名文件。
-
-| 字段 | 说明 |
-| --- | --- |
-| `Key` | 热键 |
-| `Ext` | 扩展名，带点 |
-| `Kind` | `text` 文本 / `file` 复制文件 / `shellnew` 系统空白文档（同右键「新建」） |
-| `Tpl` | `text` 内容，`{{Name}}` 文件名，`{{Time}}` `yyyy-MM-dd HH:mm` |
-| `Source` | `file` 的模板路径，支持环境变量 |
-| `Open` | `code`（VS Code）/ `default`（系统默认）；省略时文本用 `code`，其余用 `default` |
-
-例：`{ "Key": "^!d", "Ext": ".docx", "Kind": "shellnew" }`。Office 的 docx、pptx 空白模板本身为 0 字节，Word、PowerPoint 能正常打开。
-
-## 工作区（`Workspaces[]`）
-
-按热键时：按 `ID` 复用已开窗口，没有则用 `Path` 启动并等待（`Timeout`），然后按 `Monitor` 和 `Rect` / `State` 摆放，最后激活第 `Focus` 个窗口。
-
-- 再按一次：隐藏（最小化）；隐藏状态下再按：重新摆放。
-- `Ctrl+Alt+X`：工作区启动的窗口直接关闭；原本已开的窗口会先询问关闭、最小化或保留。
-
-**编排步骤：**
-
-1. 按 `Ctrl+Alt+W` 打开工作区页，选择或新增工作区。
-2. 点「点选添加」，单击目标窗口；或点「下层窗口」，添加设置窗口下面的那个窗口。
-3. 根据需要调整屏幕、布局、比例、顺序。
-4. 点「测试布局」预览，再点「保存并重载」。
-
-| 字段 | 说明 |
-| --- | --- |
-| `Key` / `Name` | 热键 / 名称 |
-| `Windows[]` | `ID`、`Path`、`Monitor`、`Rect` 或 `State`、可选 `Args` |
-| `Focus` | 完成后激活第几个窗口，`0` 不激活 |
-| `Timeout` | 等待新窗口的毫秒数，默认 15000 |
-| `Monitor` | `primary` / `left` / `right` / 从左数第 N 块；不存在时回落主屏 |
-| `Rect` | `[x, y, w, h]`，相对屏幕工作区的比例，如 `[0.5, 0, 0.5, 1]` 为右半屏 |
-| `State` | `max` / `min`，填写后忽略 `Rect` |
-
-## 划词翻译
-
-拖选或双击选中文字后，鼠标右下角出现绿色「译」按钮（3 秒后自动消失）。点击后通过 `Ctrl+C` 读取选中文本（原剪贴板内容自动恢复），请求所选引擎并在浮窗显示译文（单次最多 1000 字）。点击别处或按 `Esc` 关闭浮窗。按 `Ctrl+Alt+T` 随时开关该功能。
-
-| 引擎 | 网络 |
-| --- | --- |
-| Google | 国内需系统代理 |
-| 微软翻译（Bing） | 国内可直连 |
-
-两者均免费、无需账号。
-
-- 可在「设置」页或托盘菜单随时开关，并选择引擎、原语言、目标语言；「测试」按钮用当前选择发一次请求。
-- 无需配置网络：Windows 开了系统代理（如 Clash）就走代理，否则直连。
-
-## 设置（`Settings`）
-
-| 字段 | 默认 | 说明 |
-| --- | --- | --- |
-| `SwitchThreshold` | `800` | `Alt+F` 连按判定间隔（ms） |
-| `SnapRatios` | `[0.618, 0.5, 0.382]` | 贴边宽度轮换 |
-| `CenterRatio` | `0.7` | 居中窗口占比 |
-| `CapsNav` | `true` | Caps 导航层开关 |
-| `Translate` | `true` | 划词翻译开关 |
-| `TranslateFrom` | `"auto"` | 原语言代码（`auto` 自动检测） |
-| `TranslateTo` | `"zh-CN"` | 目标语言代码 |
-| `TranslateEngine` | `"google"` | `google` / `bing` |
-| `FirstRunDone` | `false` | 首次启动引导是否已显示 |
+</details>
 
 ## 常见问题
 
-- **热键无反应：** 多半被其它软件占用，或同时运行了 exe 和 `.ahk`。配置中写错的热键会被跳过，并在托盘气泡中列出。
-- **JSON 写错：** 本次以默认配置运行，设置窗口不会打开（避免覆盖文件）。修正后按 ``Alt+` `` 重载。
-- **管理员窗口无法移动：** 以管理员身份运行本程序。
+- **热键无反应**：通常被其他软件占用，或同时运行了 `.exe` 与 `.ahk`。格式有误的热键会在启动时跳过并提示。
+- **无法操作管理员权限窗口**：将 `WindowManager.exe` 以管理员身份运行即可。
+- **手改 `Config.json` 出现语法错误**：程序会回退至默认配置运行，并禁止打开设置窗口以防覆盖原文件；修正 JSON 后按 ``Alt+` `` 重载即可。
