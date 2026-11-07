@@ -40,14 +40,13 @@ CloseLastWorkspace() {
         }
     }
     if (reused.Length > 0) {
-        answer := MsgBox(
-            "工作区 " state.Name " 中有 " reused.Length " 个窗口在打开工作区之前就已存在。`n`n"
-            "是 = 一并关闭    否 = 只最小化    取消 = 保留",
-            "关闭工作区", "YesNoCancel Icon? 0x40000")
+        answer := UiMessageDialog("", "关闭工作区",
+            "工作区 " state.Name " 中有 " reused.Length " 个窗口在打开工作区之前就已存在，如何处理？",
+            ["一并关闭", "只最小化", "保留"])
         for hwnd in reused {
-            if (answer = "Yes") {
+            if (answer = "一并关闭") {
                 try WinClose(hwnd)
-            } else if (answer = "No") {
+            } else if (answer = "只最小化") {
                 try WinMinimize(hwnd)
             }
         }
@@ -184,7 +183,7 @@ WorkspacePoll(ctx) {
         for job in ctx.Jobs
             if job.Done
                 done++
-        ToolTip("工作区 " ctx.Name ": " done "/" ctx.Jobs.Length)
+        Tip("工作区 " ctx.Name ": " done "/" ctx.Jobs.Length, 0)
 
         if (pending > 0)
             return

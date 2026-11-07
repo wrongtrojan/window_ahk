@@ -39,21 +39,21 @@ NewFileFromTemplate(tpl) {
             ext := "." ext
         targetDir := GetActiveExplorerFolder()
         if (targetDir = "") {
-            MsgBox("请在资源管理器窗口或桌面中使用此快捷键。", "新建文件", 48)
+            GuiMsgBox("", "请在资源管理器窗口或桌面中使用此快捷键。", "新建文件")
             return
         }
 
-        answer := InputBox("文件名（不含扩展名）:", "新建 " ext, "w320 h130")
+        answer := UiInputBox("新建 " ext, "文件名（不含扩展名）")
         if (answer.Result = "Cancel")
             return
         name := Trim(answer.Value) = "" ? "NewFile" : Trim(answer.Value)
         if (name ~= '[\\/:*?"<>|]') || (name ~= "i)^(CON|PRN|AUX|NUL|COM\d|LPT\d)$") {
-            MsgBox("文件名包含非法字符或是系统保留名。", "新建文件", 16)
+            GuiMsgBox("", "文件名包含非法字符或是系统保留名。", "新建文件")
             return
         }
         fullPath := targetDir "\" name ext
         if FileExist(fullPath) {
-            MsgBox("文件已存在：`n" fullPath, "新建文件", 48)
+            GuiMsgBox("", "文件已存在：`n" fullPath, "新建文件")
             return
         }
 

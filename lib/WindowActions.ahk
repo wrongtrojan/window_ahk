@@ -1,8 +1,7 @@
 ; Hotkey actions on the active window and on configured apps.
 
 Tip(msg, ms := 1500) {
-    ToolTip(msg)
-    SetTimer(() => ToolTip(), -ms)
+    UiToast(msg, ms)
 }
 
 NotifyError(msg) {

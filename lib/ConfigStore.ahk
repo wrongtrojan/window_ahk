@@ -53,7 +53,7 @@ LoadConfig() {
     try {
         cfg := LoadConfigMap()
     } catch Any as e {
-        MsgBox("Config.json 读取失败，本次使用默认配置。`n`n" e.Message, "WindowManager", 48)
+        GuiMsgBox("", "Config.json 读取失败，本次使用默认配置。`n`n" e.Message, "读取配置失败")
         cfg := NormalizeConfigMap(DefaultConfigMap())
     }
     GlobalConfig := MapToObj(cfg)
@@ -196,7 +196,7 @@ SaveConfigAndReload(cfg) {
     try {
         WriteConfigFile(cfg)
     } catch Any as e {
-        MsgBox("保存 Config.json 失败：`n`n" e.Message, "WindowManager", 16)
+        GuiMsgBox(IsObject(SUI) ? SUI.Gui : "", "保存 Config.json 失败：`n`n" e.Message, "保存失败")
         return false
     }
     Tip("配置已保存，正在重载…", 800)

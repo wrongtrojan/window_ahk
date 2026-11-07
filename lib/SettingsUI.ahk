@@ -24,7 +24,7 @@ ShowSettings(tab := 1) {
     global SUI
     if IsObject(SUI) && IsObject(SUI.Gui) {
         try {
-            SUI.Tab.Choose(tab)
+            SettingsShowPage(tab)
             ReshowGui(SUI.Gui)
             return
         }
@@ -33,156 +33,183 @@ ShowSettings(tab := 1) {
     try {
         draft := LoadConfigMap()
     } catch Any as e {
-        MsgBox("无法读取 Config.json，请先修正文件：`n`n" e.Message, "设置", 16)
+        GuiMsgBox("", "无法读取 Config.json，请先修正文件：`n`n" e.Message, "无法打开设置")
         return
     }
     SUI := {
         Gui: "", Draft: draft, Dirty: false, Loading: false,
-        Picking: false, PickDown: false, PickCb: ""
+        Picking: false, PickDown: false, PickCb: "",
+        Pages: [], PageSeen: "", PageCards: [], NavItems: [], Page: 0
     }
-    SUI.Gui := NewAppGui("", "WindowManager 设置", BuildSettingsGui)
-    SUI.Tab.Choose(tab)
+    ; The title only shows on the taskbar; the window draws its own caption area.
+    SUI.Gui := NewAppGui("-MaximizeBox", "WindowManager 设置", BuildSettingsGui)
+    EnableCustomFrame(SUI.Gui, 48)
+    SettingsShowPage(tab)
     SettingsRefresh("Apps", 1)
     SettingsRefresh("Templates", 1)
     SettingsRefresh("Workspaces", 1)
     SettingsLoadSettingsTab()
     SettingsSetDirty(false)
-    ShowGuiOnMouseMonitor(SUI.Gui, 800, 520)
+    ShowGuiOnMouseMonitor(SUI.Gui, 980, 580)
 }
 
+SettingsPageNames() {
+    return ["应用", "模板", "工作区", "设置", "帮助"]
+}
+
+; Pages are laid out in local coordinates (content origin x22 y44, width 756, bottom y462) and
+; shifted into the content area by SettingsEndPage.
 BuildSettingsGui(g) {
     global SUI
     g.OnEvent("Close", (*) => SettingsClose())
     g.OnEvent("Escape", (*) => SettingsClose())
-
-    SUI.Tab := g.Add("Tab3", "x10 y10 w780 h462", ["应用", "模板", "工作区", "设置", "帮助"])
+    g.BackColor := "F3F3F3"
+    SettingsAddNav(g)
+    UiCaptionButtons(g, 980, "F3F3F3", () => SettingsClose())
 
     ; ---------------- Apps ----------------
-    SUI.Tab.UseTab(1)
-    SUI.AppLv := g.Add("ListView", "x22 y44 w420 h340 -Multi NoSort Grid", ["热键", "窗口 ID", "启动路径"])
+    SettingsBeginPage(g)
+    SettingsCard(g, 22, 44, 420, 380)
+    SUI.AppLv := g.Add("ListView", "x23 y45 w418 h378 -Multi NoSort -E0x200", ["热键", "窗口 ID", "启动路径"])
     SUI.AppLv.ModifyCol(1, 70), SUI.AppLv.ModifyCol(2, 170), SUI.AppLv.ModifyCol(3, 170)
     SUI.AppLv.OnEvent("ItemSelect", (*) => SUI.Loading ? 0 : SettingsLoadForm("Apps"))
-    SettingsAddListButtons(g, "Apps", 22, 392)
+    SettingsAddListButtons(g, "Apps", 22, 432)
 
-    g.Add("Text", "x456 y46", "热键（! Alt  ^ Ctrl  + Shift  # Win）")
-    SUI.AppKey := g.Add("Edit", "x456 y64 w140")
-    SUI.AppHk := SettingsAddHotkeyRecorder(g, "x602 y64 w174", SUI.AppKey, "Apps")
-    g.Add("Text", "x456 y98", "窗口识别 ID（如 ahk_exe chrome.exe）")
-    SUI.AppId := g.Add("Edit", "x456 y116 w320")
-    g.Add("Text", "x456 y150", "启动路径（程序、快捷方式或 URL）")
-    SUI.AppPath := g.Add("Edit", "x456 y168 w236")
-    g.Add("Button", "x698 y167 w78", "浏览…").OnEvent("Click", (*) => SettingsBrowseFile(SUI.AppPath, "程序或快捷方式 (*.exe; *.lnk; *.bat; *.cmd)"))
-    g.Add("Button", "x456 y204 w130", "从窗口拾取…").OnEvent("Click", (*) => SettingsPickApp())
-    g.Add("Text", "x456 y246 w320 h80 cGray", "按热键：激活或轮换该程序的窗口；当前就在该程序时最小化；没有窗口时按路径启动。按住 N 再按热键会强制新开一个实例。")
+    SettingsCard(g, 456, 44, 322, 418)
+    g.Add("Text", "x472 y62", "热键（! Alt  ^ Ctrl  + Shift  # Win）")
+    SUI.AppKey := g.Add("Edit", "x472 y80 w120")
+    SUI.AppHk := SettingsAddHotkeyRecorder(g, "x598 y80 w164", SUI.AppKey, "Apps")
+    g.Add("Text", "x472 y118", "窗口识别 ID（如 ahk_exe chrome.exe）")
+    SUI.AppId := g.Add("Edit", "x472 y136 w290")
+    g.Add("Text", "x472 y174", "启动路径（程序、快捷方式或 URL）")
+    SUI.AppPath := g.Add("Edit", "x472 y192 w204")
+    UiButton(g, "x682 y191 w80", "浏览…", () => SettingsBrowseFile(SUI.AppPath, "程序或快捷方式 (*.exe; *.lnk; *.bat; *.cmd)"))
+    UiButton(g, "x472 y234 w130 h30", "从窗口拾取…", () => SettingsPickApp())
+    g.Add("Text", "x472 y286 w290 h80 cGray", "按热键：激活或轮换该程序的窗口；当前就在该程序时最小化；没有窗口时按路径启动。按住 N 再按热键会强制新开一个实例。")
     for ctrl in [SUI.AppKey, SUI.AppId, SUI.AppPath]
         ctrl.OnEvent("Change", (*) => SettingsFormChanged("Apps"))
+    SettingsEndPage(g, "应用", "按热键激活、轮换或启动程序窗口")
 
     ; ---------------- Templates ----------------
-    SUI.Tab.UseTab(2)
-    SUI.TplLv := g.Add("ListView", "x22 y44 w300 h340 -Multi NoSort Grid", ["热键", "扩展名", "类型"])
+    SettingsBeginPage(g)
+    SettingsCard(g, 22, 44, 300, 380)
+    SUI.TplLv := g.Add("ListView", "x23 y45 w298 h378 -Multi NoSort -E0x200", ["热键", "扩展名", "类型"])
     SUI.TplLv.ModifyCol(1, 80), SUI.TplLv.ModifyCol(2, 80), SUI.TplLv.ModifyCol(3, 120)
     SUI.TplLv.OnEvent("ItemSelect", (*) => SUI.Loading ? 0 : SettingsLoadForm("Templates"))
-    SettingsAddListButtons(g, "Templates", 22, 392, 68)
+    SettingsAddListButtons(g, "Templates", 22, 432, 68)
 
-    g.Add("Text", "x336 y46", "热键")
-    SUI.TplKey := g.Add("Edit", "x336 y64 w140")
-    SUI.TplHk := SettingsAddHotkeyRecorder(g, "x482 y64 w294", SUI.TplKey, "Templates")
-    g.Add("Text", "x336 y98", "扩展名")
-    SUI.TplExt := g.Add("Edit", "x336 y116 w100")
-    g.Add("Text", "x450 y98", "类型")
+    SettingsCard(g, 336, 44, 442, 418)
+    g.Add("Text", "x352 y62", "热键")
+    SUI.TplKey := g.Add("Edit", "x352 y80 w120")
+    SUI.TplHk := SettingsAddHotkeyRecorder(g, "x478 y80 w284", SUI.TplKey, "Templates")
+    g.Add("Text", "x352 y118", "扩展名")
+    SUI.TplExt := g.Add("Edit", "x352 y136 w96")
+    g.Add("Text", "x462 y118", "类型")
     kinds := []
     for k, label in SettingsKindChoices()
         kinds.Push(label)
-    SUI.TplKind := g.Add("DropDownList", "x450 y116 w150", kinds)
-    g.Add("Text", "x614 y98", "创建后打开方式")
+    SUI.TplKind := g.Add("DropDownList", "x462 y136 w136", kinds)
+    g.Add("Text", "x612 y118", "创建后打开方式")
     opens := []
     for k, label in SettingsOpenChoices()
         opens.Push(label)
-    SUI.TplOpen := g.Add("DropDownList", "x614 y116 w162", opens)
-    g.Add("Text", "x336 y150", "文本内容（{{Name}} = 文件名，{{Time}} = 当前时间）")
-    SUI.TplText := g.Add("Edit", "x336 y168 w440 h170 Multi WantTab")
-    g.Add("Text", "x336 y346", "模板文件（类型为「复制文件」时使用，如带格式的 docx）")
-    SUI.TplSrc := g.Add("Edit", "x336 y364 w356")
-    SUI.TplSrcBtn := g.Add("Button", "x698 y363 w78", "浏览…")
-    SUI.TplSrcBtn.OnEvent("Click", (*) => SettingsBrowseFile(SUI.TplSrc, "模板文件 (*.*)"))
-    g.Add("Text", "x348 y398 w428 h40 cGray", "在资源管理器或桌面按热键新建文件。「系统空白文档」与右键「新建」菜单相同，适合 docx / pptx / xlsx。")
+    SUI.TplOpen := g.Add("DropDownList", "x612 y136 w150", opens)
+    g.Add("Text", "x352 y174", "文本内容（{{Name}} = 文件名，{{Time}} = 当前时间）")
+    SUI.TplText := g.Add("Edit", "x352 y192 w410 h146 Multi WantTab")
+    g.Add("Text", "x352 y350", "模板文件（类型为「复制文件」时使用，如带格式的 docx）")
+    SUI.TplSrc := g.Add("Edit", "x352 y368 w324")
+    SUI.TplSrcBtn := UiButton(g, "x682 y367 w80", "浏览…", () => SettingsBrowseFile(SUI.TplSrc, "模板文件 (*.*)"))
+    g.Add("Text", "x352 y406 w410 h40 cGray", "在资源管理器或桌面按热键新建文件。「系统空白文档」与右键「新建」菜单相同，适合 docx / pptx / xlsx。")
     for ctrl in [SUI.TplKey, SUI.TplExt, SUI.TplText, SUI.TplSrc]
         ctrl.OnEvent("Change", (*) => SettingsFormChanged("Templates"))
     SUI.TplKind.OnEvent("Change", (*) => SettingsFormChanged("Templates"))
     SUI.TplOpen.OnEvent("Change", (*) => SettingsFormChanged("Templates"))
+    SettingsEndPage(g, "模板", "在资源管理器或桌面按热键新建文件")
 
     ; ---------------- Workspaces ----------------
-    SUI.Tab.UseTab(3)
-    SUI.WsLv := g.Add("ListView", "x22 y44 w200 h340 -Multi NoSort Grid", ["热键", "名称"])
+    SettingsBeginPage(g)
+    SettingsCard(g, 22, 44, 200, 380)
+    SUI.WsLv := g.Add("ListView", "x23 y45 w198 h378 -Multi NoSort -E0x200", ["热键", "名称"])
     SUI.WsLv.ModifyCol(1, 64), SUI.WsLv.ModifyCol(2, 120)
     SUI.WsLv.OnEvent("ItemSelect", (*) => SUI.Loading ? 0 : SettingsLoadForm("Workspaces"))
-    g.Add("Button", "x22 y392 w96", "新增").OnEvent("Click", (*) => SettingsListAdd("Workspaces"))
-    g.Add("Button", "x126 y392 w96", "删除").OnEvent("Click", (*) => SettingsListDelete("Workspaces"))
+    UiButton(g, "x22 y432 w96 h28", "新增", () => SettingsListAdd("Workspaces"), "light")
+    UiButton(g, "x126 y432 w96 h28", "删除", () => SettingsListDelete("Workspaces"), "light")
 
-    g.Add("Text", "x236 y46", "名称")
-    SUI.WsName := g.Add("Edit", "x236 y64 w180")
-    g.Add("Text", "x430 y46", "热键")
-    SUI.WsKey := g.Add("Edit", "x430 y64 w120")
-    SUI.WsHk := SettingsAddHotkeyRecorder(g, "x556 y64 w220", SUI.WsKey, "Workspaces")
+    SettingsCard(g, 236, 44, 542, 418)
+    g.Add("Text", "x252 y62", "名称")
+    SUI.WsName := g.Add("Edit", "x252 y80 w180")
+    g.Add("Text", "x444 y62", "热键")
+    SUI.WsKey := g.Add("Edit", "x444 y80 w110")
+    SUI.WsHk := SettingsAddHotkeyRecorder(g, "x560 y80 w202", SUI.WsKey, "Workspaces")
     SUI.WsName.OnEvent("Change", (*) => SettingsFormChanged("Workspaces"))
     SUI.WsKey.OnEvent("Change", (*) => SettingsFormChanged("Workspaces"))
 
-    SUI.WinLv := g.Add("ListView", "x236 y96 w540 h176 -Multi NoSort Grid", ["#", "窗口", "屏幕", "布局"])
-    SUI.WinLv.ModifyCol(1, 30), SUI.WinLv.ModifyCol(2, 236), SUI.WinLv.ModifyCol(3, 70), SUI.WinLv.ModifyCol(4, 180)
+    SUI.WinLv := g.Add("ListView", "x252 y118 w510 h146 -Multi NoSort", ["#", "窗口", "屏幕", "布局"])
+    SUI.WinLv.ModifyCol(1, 30), SUI.WinLv.ModifyCol(2, 226), SUI.WinLv.ModifyCol(3, 70), SUI.WinLv.ModifyCol(4, 160)
     SUI.WinLv.OnEvent("ItemSelect", (*) => SUI.Loading ? 0 : SettingsLoadForm("Windows"))
-    g.Add("Button", "x236 y278 w84", "点选添加…").OnEvent("Click", (*) => SettingsPickWorkspaceWindow())
-    g.Add("Button", "x326 y278 w84", "下层窗口").OnEvent("Click", (*) => SettingsAddWindowBelow())
-    g.Add("Button", "x416 y278 w64", "删除").OnEvent("Click", (*) => SettingsListDelete("Windows"))
-    g.Add("Button", "x486 y278 w56", "上移").OnEvent("Click", (*) => SettingsListMove("Windows", -1))
-    g.Add("Button", "x548 y278 w56", "下移").OnEvent("Click", (*) => SettingsListMove("Windows", 1))
-    g.Add("Button", "x686 y278 w90", "测试布局").OnEvent("Click", (*) => SettingsTestWorkspace())
+    UiButton(g, "x252 y272 w84", "点选添加…", () => SettingsPickWorkspaceWindow())
+    UiButton(g, "x342 y272 w80", "下层窗口", () => SettingsAddWindowBelow())
+    UiButton(g, "x428 y272 w60", "删除", () => SettingsListDelete("Windows"))
+    UiButton(g, "x494 y272 w56", "上移", () => SettingsListMove("Windows", -1))
+    UiButton(g, "x556 y272 w56", "下移", () => SettingsListMove("Windows", 1))
+    UiButton(g, "x672 y272 w90", "测试布局", () => SettingsTestWorkspace(), "primary")
 
-    g.Add("Text", "x236 y317", "ID")
-    SUI.WinId := g.Add("Edit", "x268 y314 w300")
-    g.Add("Text", "x580 y317", "屏幕")
-    SUI.WinMon := g.Add("DropDownList", "x612 y314 w80", SettingsMonitorChoices())
-    g.Add("Text", "x236 y349", "布局")
-    SUI.WinLayout := g.Add("DropDownList", "x268 y346 w70", SettingsLayoutChoices())
-    g.Add("Text", "x348 y349", "比例 x,y,w,h")
-    SUI.WinRect := g.Add("Edit", "x430 y346 w160")
-    g.Add("Text", "x236 y381", "启动")
-    SUI.WinPath := g.Add("Edit", "x268 y378 w420")
-    g.Add("Button", "x694 y377 w82", "浏览…").OnEvent("Click", (*) => SettingsBrowseFile(SUI.WinPath, "程序或快捷方式 (*.exe; *.lnk; *.bat; *.cmd)"))
-    g.Add("Text", "x236 y412 w540 h40 cGray", "比例相对窗口所在屏幕的工作区，例如 0.5,0,0.5,1 = 右半屏。「下层窗口」会添加设置窗口正下方的那个窗口。")
+    g.Add("Text", "x252 y316", "ID")
+    SUI.WinId := g.Add("Edit", "x290 y312 w294")
+    g.Add("Text", "x598 y316", "屏幕")
+    SUI.WinMon := g.Add("DropDownList", "x636 y312 w126", SettingsMonitorChoices())
+    g.Add("Text", "x252 y350", "布局")
+    SUI.WinLayout := g.Add("DropDownList", "x290 y346 w80", SettingsLayoutChoices())
+    g.Add("Text", "x384 y350", "比例 x,y,w,h")
+    SUI.WinRect := g.Add("Edit", "x462 y346 w160")
+    g.Add("Text", "x252 y384", "启动")
+    SUI.WinPath := g.Add("Edit", "x290 y380 w386")
+    UiButton(g, "x682 y379 w80", "浏览…", () => SettingsBrowseFile(SUI.WinPath, "程序或快捷方式 (*.exe; *.lnk; *.bat; *.cmd)"))
+    g.Add("Text", "x252 y416 w510 h40 cGray", "比例相对窗口所在屏幕的工作区，例如 0.5,0,0.5,1 = 右半屏。「下层窗口」会添加设置窗口正下方的那个窗口。")
     for ctrl in [SUI.WinId, SUI.WinRect, SUI.WinPath]
         ctrl.OnEvent("Change", (*) => SettingsFormChanged("Windows"))
     SUI.WinMon.OnEvent("Change", (*) => SettingsFormChanged("Windows"))
     SUI.WinLayout.OnEvent("Change", (*) => SettingsFormChanged("Windows"))
+    SettingsEndPage(g, "工作区", "一键摆放一组窗口，再按一次隐藏")
 
     ; ---------------- Settings ----------------
-    SUI.Tab.UseTab(4)
-    g.Add("Text", "x22 y50", "Alt+F 连按判定间隔（毫秒）")
-    SUI.SetSwitch := g.Add("Edit", "x300 y46 w120 Number")
-    g.Add("Text", "x22 y84", "Alt+←/→ 吸附宽度比例（逗号分隔，依次轮换）")
-    SUI.SetSnap := g.Add("Edit", "x300 y80 w200")
-    g.Add("Text", "x22 y118", "Alt+↓ 居中窗口占屏比例（0–1）")
-    SUI.SetCenter := g.Add("Edit", "x300 y114 w120")
-    SUI.SetCaps := g.Add("Checkbox", "x22 y150 w740", "启用 CapsLock 导航层（按住 Caps + H/J/K/L 方向，U 退格，O End，P Home）。关闭后 CapsLock 恢复系统默认。")
+    ; Rows are 34 high inside full-width cards: label at row+9, inputs at row+5, right edge x762.
+    SettingsBeginPage(g)
+    SettingsAddSection(g, 22, 44, "窗口")
+    SettingsCard(g, 22, 70, 756, 136)
+    g.Add("Text", "x38 y79", "Alt+F 连按判定间隔（毫秒）")
+    SUI.SetSwitch := g.Add("Edit", "x642 y75 w120 Number")
+    UiDivider(g, 38, 104, 724)
+    g.Add("Text", "x38 y113", "Alt+←/→ 吸附宽度比例（逗号分隔，依次轮换）")
+    SUI.SetSnap := g.Add("Edit", "x562 y109 w200")
+    UiDivider(g, 38, 138, 724)
+    g.Add("Text", "x38 y147", "Alt+↓ 居中窗口占屏比例（0–1）")
+    SUI.SetCenter := g.Add("Edit", "x642 y143 w120")
+    UiDivider(g, 38, 172, 724)
+    SUI.SetCaps := g.Add("Checkbox", "x38 y179 w724 h20", "启用 CapsLock 导航层（按住 Caps + H/J/K/L 方向，U 退格，O End，P Home）。关闭后 CapsLock 恢复系统默认。")
 
-    g.Add("GroupBox", "x22 y186 w756 h154", "划词翻译（自动使用系统代理）")
-    SUI.SetTranslate := g.Add("Checkbox", "x36 y212 w500", "启用划词翻译（拖选或双击选中文字后，鼠标旁显示「译」按钮）")
-    g.Add("Text", "x36 y246", "原语言")
+    SettingsAddSection(g, 22, 220, "划词翻译", "自动使用系统代理")
+    SettingsCard(g, 22, 246, 756, 130)
+    SUI.SetTranslate := g.Add("Checkbox", "x38 y253 w724 h20", "启用划词翻译（拖选或双击选中文字后，鼠标旁显示「译」按钮）")
+    UiDivider(g, 38, 280, 724)
+    g.Add("Text", "x38 y289", "语言")
     fromLabels := []
     for item in TranslateLanguages(true)
         fromLabels.Push(item.Label)
-    SUI.SetTrFrom := g.Add("DropDownList", "x92 y242 w160", fromLabels)
-    g.Add("Text", "x274 y246", "目标语言")
+    SUI.SetTrFrom := g.Add("DropDownList", "x456 y285 w140", fromLabels)
+    g.Add("Text", "x600 y289 w18 Center cGray", "→")
     toLabels := []
     for item in TranslateLanguages(false)
         toLabels.Push(item.Label)
-    SUI.SetTrTo := g.Add("DropDownList", "x338 y242 w160", toLabels)
-    g.Add("Text", "x36 y282", "引擎")
+    SUI.SetTrTo := g.Add("DropDownList", "x622 y285 w140", toLabels)
+    UiDivider(g, 38, 314, 724)
+    g.Add("Text", "x38 y323", "引擎")
     engineLabels := []
     for item in TranslateEngines()
         engineLabels.Push(item.Label)
-    SUI.SetTrEngine := g.Add("DropDownList", "x92 y278 w406", engineLabels)
-    g.Add("Button", "x512 y277 w72", "测试").OnEvent("Click", (*) => SettingsTestTranslate())
-    SUI.SetTrStatus := g.Add("Text", "x36 y312 w732 h20 cGray +0xC", "")
+    SUI.SetTrEngine := g.Add("DropDownList", "x342 y319 w334", engineLabels)
+    UiButton(g, "x682 y318 w80", "测试", () => SettingsTestTranslate())
+    SUI.SetTrStatus := g.Add("Text", "x38 y353 w724 h18 cGray +0xC", "")
 
     for ctrl in [SUI.SetSwitch, SUI.SetSnap, SUI.SetCenter]
         ctrl.OnEvent("Change", (*) => SettingsSetDirty(true))
@@ -191,28 +218,140 @@ BuildSettingsGui(g) {
     for ctrl in [SUI.SetTrFrom, SUI.SetTrTo, SUI.SetTrEngine]
         ctrl.OnEvent("Change", (*) => SettingsSetDirty(true))
 
-    g.Add("Text", "x22 y360 w740", "配置文件：" ConfigPath())
-    g.Add("Button", "x22 y384 w140", "打开配置文件夹").OnEvent("Click", (*) => Run('explorer.exe /select,"' ConfigPath() '"'))
+    SettingsAddSection(g, 22, 390, "配置文件")
+    SettingsCard(g, 22, 416, 756, 44)
+    g.Add("Text", "x38 y430 w580 h18 cGray +0xC", ConfigPath())
+    UiButton(g, "x634 y425 w128", "打开所在文件夹", () => Run('explorer.exe /select,"' ConfigPath() '"'))
+    SettingsEndPage(g, "设置", "窗口操作参数、CapsLock 导航与划词翻译")
 
     ; ---------------- Help ----------------
-    SUI.Tab.UseTab(5)
+    SettingsBeginPage(g)
+    SettingsCard(g, 22, 44, 756, 418)
     g.SetFont("s10", "Consolas")
-    g.Add("Edit", "x22 y44 w756 h416 ReadOnly Multi VScroll -WantReturn", HelpText())
-    g.SetFont("s9", "Segoe UI")
+    g.Add("Edit", "x36 y56 w738 h400 ReadOnly Multi VScroll -WantReturn -E0x200", HelpText())
+    g.SetFont("s9", UiFont())
+    SettingsEndPage(g, "帮助", "全部快捷键与规则速查")
 
     ; ---------------- Bottom bar ----------------
-    SUI.Tab.UseTab()
-    SUI.Status := g.Add("Text", "x12 y486 w560 cGray", "")
-    g.Add("Button", "x590 y480 w110", "保存并重载").OnEvent("Click", (*) => SettingsSave())
-    g.Add("Button", "x706 y480 w84", "取消").OnEvent("Click", (*) => SettingsClose())
+    UiDivider(g, 176, 522, 804, "E0E0E0")
+    SUI.Status := g.Add("Text", "x200 y544 w480 cGray", "")
+    UiButton(g, "x744 y535 w120 h30", "保存并重载", () => SettingsSave(), "primary")
+    UiButton(g, "x872 y535 w84 h30", "取消", () => SettingsClose(), "light")
 }
+
+SettingsAddNav(g) {
+    g.SetFont("s10 w600 c1A1A1A")
+    try {
+        if A_IsCompiled
+            g.Add("Picture", "x20 y20 w20 h20 Icon1", A_ScriptFullPath)
+        else
+            g.Add("Picture", "x20 y20 w20 h20", A_ScriptDir "\assets\app.ico")
+    }
+    g.Add("Text", "x48 y20 w124 h20 +0x200", "WindowManager")
+    g.SetFont("s10 w400")
+    y := 64
+    for i, name in SettingsPageNames() {
+        ; Accent bar and item sit side by side: overlapping static controls repaint unreliably.
+        bar := g.Add("Text", "x8 y" (y + 10) " w3 h16 BackgroundF3F3F3")
+        item := g.Add("Text", "x12 y" y " w152 h36 +0x200 BackgroundF3F3F3", "   " name)
+        item.OnEvent("Click", SettingsShowPage.Bind(i))
+        UiRegisterHover(item, "F3F3F3", "EAEAEA")
+        SUI.NavItems.Push({ Bar: bar, Item: item })
+        y += 40
+    }
+    g.SetFont("s9 w400 cDefault")
+}
+
+SettingsAddSection(g, x, y, title, note := "") {
+    g.SetFont("s10 w600 c1A1A1A")
+    t := g.Add("Text", "x" x " y" y, title)
+    g.SetFont("s9 w400 cDefault")
+    if (note != "") {
+        t.GetPos(, , &tw)
+        g.Add("Text", "x" (x + tw + 10) " y" (y + 2) " cGray", note)
+    }
+}
+
+; Cards are remembered per page so SettingsEndPage can give the labels on them a white background.
+SettingsCard(g, x, y, w, h) {
+    SUI.PageCards.Push(UiCard(g, x, y, w, h))
+}
+
+SettingsBeginPage(g) {
+    SUI.PageSeen := Map()
+    SUI.PageCards := []
+    for hwnd, ctrl in g
+        SUI.PageSeen[hwnd] := true
+}
+
+SettingsEndPage(g, title, subtitle) {
+    static DX := 178, DY := 46
+    page := []
+    for hwnd, ctrl in g {
+        if SUI.PageSeen.Has(hwnd)
+            continue
+        ctrl.GetPos(&x, &y)
+        if (ctrl.Type = "ListView")
+            SettingsStyleListView(ctrl)
+        else if (ctrl.Type = "Edit")
+            ctrl.Opt("+BackgroundFFFFFF")
+        else if (ctrl.Type = "Text" || ctrl.Type = "CheckBox")
+            && !UiDecor.Has(hwnd) && !UiHover.Has(hwnd) && SettingsOnCard(x, y)
+            ctrl.Opt("+BackgroundFFFFFF")
+        ctrl.Move(x + DX, y + DY)
+        page.Push(ctrl)
+    }
+    g.SetFont("s16 w600 c1A1A1A")
+    page.Push(g.Add("Text", "x200 y18 w600", title))
+    g.SetFont("s9 w400 c6B6B6B")
+    page.Push(g.Add("Text", "x200 y58 w600", subtitle))
+    g.SetFont("s9 w400 cDefault")
+    SUI.Pages.Push(page)
+}
+
+SettingsOnCard(x, y) {
+    for c in SUI.PageCards
+        if (x >= c.X && x < c.X + c.W && y >= c.Y && y < c.Y + c.H)
+            return true
+    return false
+}
+
+; Explorer theme gives Windows 11 hover and selection styling; LVS_EX_DOUBLEBUFFER avoids flicker.
+SettingsStyleListView(lv) {
+    try DllCall("uxtheme\SetWindowTheme", "ptr", lv.Hwnd, "wstr", "Explorer", "ptr", 0)
+    lv.Opt("+LV0x10000")
+}
+
+SettingsShowPage(n, *) {
+    if !IsObject(SUI) || n < 1 || n > SUI.Pages.Length
+        return
+    for i, page in SUI.Pages
+        for ctrl in page
+            ctrl.Visible := (i = n)
+    for i, nav in SUI.NavItems {
+        sel := (i = n)
+        nav.Bar.Opt("Background" (sel ? "107C10" : "F3F3F3"))
+        UiRepaint(nav.Bar)
+        UiSetHoverNormal(nav.Item, sel ? "E5E5E5" : "F3F3F3")
+    }
+    SUI.Page := n
+}
+
+SettingsWindowActive() {
+    return IsObject(SUI) && IsObject(SUI.Gui) && SUI.Gui.Hwnd && WinActive("ahk_id " SUI.Gui.Hwnd)
+}
+
+#HotIf SettingsWindowActive()
+^Tab::SettingsShowPage(Mod(SUI.Page, SUI.Pages.Length) + 1)
+^+Tab::SettingsShowPage(Mod(SUI.Page - 2 + SUI.Pages.Length, SUI.Pages.Length) + 1)
+#HotIf
 
 SettingsAddListButtons(g, section, x, y, btnW := 76) {
     step := btnW + 6
-    g.Add("Button", "x" x " y" y " w" btnW, "新增").OnEvent("Click", (*) => SettingsListAdd(section))
-    g.Add("Button", "x" (x + step) " y" y " w" btnW, "删除").OnEvent("Click", (*) => SettingsListDelete(section))
-    g.Add("Button", "x" (x + step * 2) " y" y " w" btnW, "上移").OnEvent("Click", (*) => SettingsListMove(section, -1))
-    g.Add("Button", "x" (x + step * 3) " y" y " w" btnW, "下移").OnEvent("Click", (*) => SettingsListMove(section, 1))
+    UiButton(g, "x" x " y" y " w" btnW " h28", "新增", () => SettingsListAdd(section), "light")
+    UiButton(g, "x" (x + step) " y" y " w" btnW " h28", "删除", () => SettingsListDelete(section), "light")
+    UiButton(g, "x" (x + step * 2) " y" y " w" btnW " h28", "上移", () => SettingsListMove(section, -1), "light")
+    UiButton(g, "x" (x + step * 3) " y" y " w" btnW " h28", "下移", () => SettingsListMove(section, 1), "light")
 }
 
 ; Hotkey control that mirrors into a text Edit. Config hotkeys are suspended while it has focus,
@@ -571,7 +710,7 @@ SettingsStartPick(callback) {
     SUI.PickDown := false
     SUI.PickCb := callback
     SUI.Gui.Hide()
-    ToolTip("在目标窗口上单击左键选中它，Esc 取消")
+    Tip("在目标窗口上单击左键选中它，Esc 取消", 0)
     SetTimer(SettingsPickPoll, 30)
     Hotkey("$*Esc", SettingsPickCancel, "On")
 }
@@ -580,7 +719,7 @@ SettingsStopPick() {
     SUI.Picking := false
     SetTimer(SettingsPickPoll, 0)
     try Hotkey("$*Esc", "Off")
-    ToolTip()
+    UiToastHide()
 }
 
 SettingsPickCancel(*) {
