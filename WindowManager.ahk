@@ -68,6 +68,7 @@ CapsNavEnabled() {
 ^!w::ShowSettings(3)
 ^+!w::CaptureActiveWindowLayout()
 ^!x::CloseLastWorkspace()
+^!t::ToggleTranslateFromTray()
 
 ; --- Caps navigation layer (Settings.CapsNav) ---
 #HotIf CapsNavEnabled()
